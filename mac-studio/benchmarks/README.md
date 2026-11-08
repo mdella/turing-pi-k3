@@ -6,6 +6,8 @@ Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra,
 
 > `qwen3.6:27b` was removed from Ollama on 2026-09-23 and re-pulled on 2026-10-15 for round 8, so `claude-local`'s default works again.
 
+> **Chat, not coding:** for Hermes-style conversation, Ollama's prompt cache holds as long as the start of the prompt doesn't change. See [Hermes chat: Ollama prompt-cache test](#hermes-chat-ollama-prompt-cache-test--2026-11-08).
+
 ---
 
 ## Summary
@@ -318,6 +320,32 @@ The oMLX defects were reproduced by hand (`uv run taskcli --help` → "Failed to
 **Ollama's builds timed out on the same problem as round 9.** Turns took ~60 s each while writing only ~100 tokens (~2 s of decode); the rest matches re-prefilling the whole ~45 K-token conversation at ~820 tok/s every turn. The timed-out builds were not far off — two had passing tests and both docs, only ruff errors left. This is a GGUF model, so the cause is not Ollama's MLX engine. A likely common factor: neither model has a plain full-attention cache — gpt-oss uses sliding-window attention on half its layers, qwen3.8 has recurrent (linear-attention) layers — so the cache can't be trimmed back to an arbitrary earlier point. When Claude Code changes something early in the conversation, Ollama would have to start over, while oMLX keeps cache snapshots at message boundaries (its log shows "Using boundary cache snapshot"). The direct benchmark only ever appends, which is why it never shows this. Unconfirmed — it needs a benchmark case that edits an earlier message.
 
 **Verdict:** not a `claude-local` model on either engine. Raw: [`2026-10-27-gptoss-omlx-vs-ollama.json`](results/2026-10-27-gptoss-omlx-vs-ollama.json)
+
+---
+
+## Hermes chat: Ollama prompt-cache test — 2026-11-08
+
+Not a coding round. Hermes (the Signal / Open WebUI assistant) is mostly conversation, so the question was whether `qwen3.8:27b` on Ollama could serve it efficiently, given that rounds 9–10 showed Ollama re-reading the whole context on every Claude Code turn.
+
+**Hermes doesn't use Ollama today.** It runs on Claude Sonnet 5.5; the Mac Studio is only an optional provider (`mac-studio`, `default_model: qwen3.8:27b`). The Ollama log shows no chat requests from Hermes since 2026-10-08. Its September trial on qwen3.8 was ~90 s cold and 20–45 s per turn (`hermes/README.md`), which is why it moved to Sonnet.
+
+**Setup** ([`chat-cache/hermes-cache-bench.py`](chat-cache/hermes-cache-bench.py)): Ollama 0.34.3, `qwen3.8:27b` (nvfp4, Ollama's MLX engine), `/api/chat` with Hermes' `num_ctx` 65536, thinking off, 120-token answers. Each request has a ~11 K-token system block, about the size of Hermes' tool schemas, and is ~15.7–16.4 K tokens in total. There are 6 turns per mode, and every turn's answer is appended to the history. The three modes differ in how the system block changes between turns:
+
+| Mode | Turn 1 | Turns 2–6, wall | Turns 2–6, prefill |
+|---|---|---|---|
+| **append**: system block identical, conversation only grows | 52.7 s | **0.9–1.8 s** | 0.2 s |
+| **tail-edit**: a "memory recall" line at the end of the system block changes every turn | 52.4 s | 26.5 s, then **1.5–2.6 s** | 25.6 s, then 0.6–1.6 s |
+| **head-edit**: a timestamp line at the start of the system block changes every turn | 52.8 s | **53.7–55.5 s** | 51.6–53.5 s |
+
+Decode was 43–62 tok/s throughout. Cold prefill is ~305 tok/s, so one full read of a Hermes-sized prompt costs ~52 s. On this engine `prompt_eval_count` reports the whole prompt even when it comes from cache; the prefill time is what shows reuse.
+
+**Findings:**
+- **When the prompt only grows, Ollama's cache works.** Follow-up replies start within a second, faster than a cloud model. The Claude Code problem in rounds 9–10 comes from Claude Code rewriting earlier context, not from chat in general.
+- **A change near the end costs one slow turn.** The first edit fell back to a checkpoint about halfway through (26 s). After that Ollama resumed just before the changing line, at 1–3 s.
+- **A change at the start costs a full re-read on every turn**, ~55 s per reply. A timestamp or memory block at the top of the system prompt would make qwen3.8 on Ollama unusable for Hermes.
+- **The first message of each conversation is still ~52 s**, and so is any message after Ollama unloads the model (5 idle minutes by default). Chat traffic is bursty, so this cold read is the main cost.
+
+**Verdict:** qwen3.8 on Ollama is viable for Hermes chat only with two changes. First, keep the model loaded with a long `keep_alive`, so conversations rarely start cold. Second, confirm that Hermes keeps the start of its system prompt fixed between turns. Where Hermes puts Honcho memory was not checked (no cluster API access from the Mac). Its Signal group context is appended to the current message, which is the cheap case. Quality against Sonnet (persona, tool use) was not tested. Raw: [`2026-11-08-hermes-chat-cache-ollama.jsonl`](results/2026-11-08-hermes-chat-cache-ollama.jsonl)
 
 ---
 
