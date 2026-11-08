@@ -153,16 +153,15 @@ Rebuilt unattended from node1 over the BMC; runbook for any future node rebuild:
 | Endpoint | `http://<mac-studio-host>:11434` (reached over tunnel, ~50–90 ms RTT) |
 | Access | SSH `mdella@<mac-studio-host>` (use `-o BatchMode=yes` — else it falls to a password prompt and trips MaxAuthTries); API is plain HTTP (no TLS) |
 | Version | Ollama **0.34.3** (Homebrew formula, `/opt/homebrew/bin/ollama`); upgrade as `sudo su - jax` then `brew upgrade ollama` + `sudo launchctl kickstart -k system/com.ollama.serve` |
-| Service | launchd **system daemon** `com.ollama.serve` — persistent across reboots; env baked into its plist: `OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=65536`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_MODELS=/Users/Shared/ollama/models` (as read from the plist 2026-10-28; the 2026-09-22 multi-user tuning was 32768 × 4, backups `.bak-20260922`/`.bak-20260924`; plist `/Library/LaunchDaemons/com.ollama.serve.plist`; env changes need `launchctl bootout` + `bootstrap`, not just kickstart). **Caveat:** Ollama 0.34.1 forces `qwen3next` models (now only `qwen3-next-abliterated`; the `qwen3-coder-next` tags were removed 2026-10-28) to 1 slot — "architecture does not currently support parallel requests" — so those queue; other models get the configured slots |
+| Service | launchd **system daemon** `com.ollama.serve` — persistent across reboots; env baked into its plist: `OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=65536`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_MODELS=/Users/Shared/ollama/models` (as read from the plist 2026-10-28; the 2026-09-22 multi-user tuning was 32768 × 4, backups `.bak-20260922`/`.bak-20260924`; plist `/Library/LaunchDaemons/com.ollama.serve.plist`; env changes need `launchctl bootout` + `bootstrap`, not just kickstart). **Caveat:** Ollama 0.34.1 forces `qwen3next` models to 1 slot — "architecture does not currently support parallel requests" — so those queue; other models get the configured slots (none installed now: the `qwen3-coder-next` tags were removed 2026-10-28 and `qwen3-next-abliterated` archived 2026-11-02) |
 | Verified | 2026-09-17 — v0.34.1, `/api/tags` lists 9 models, bound `*:11434`; new pulls load-tested + benchmarked, redundant tags pruned (~55 GB reclaimed) |
 
-Installed models (11 tags, 10 distinct, as of 2026-10-28, ~346 GB):
+Installed models (10 tags, 9 distinct, as of 2026-11-02, ~298 GB):
 
 | Model | Size | Params / quant | Notes |
 |---|---|---|---|
 | `openbiollm-70b:latest` | 75 GB | 70.6B Q8_0 (llama) | biomedical |
 | `gpt-oss:120b` | 65 GB | 116.8B MXFP4 (gptoss) | 131K ctx, tools + thinking (daily driver for chat; failed as a coding agent, benchmarks round 10) |
-| `huihui_ai/qwen3-next-abliterated:80b-a3b-instruct` | 48 GB | 79.7B Q4_K_M (qwen3next) | abliterated; failed as a coding agent (benchmarks round 1) |
 | `huihui_ai/gemma-4-abliterated:48b` | 33 GB | 48.7B Q4_K_M | vision + tools + thinking |
 | `qwen3.8-abliterated:27b-q8` | 30 GB | 27.3B Q8_0 | vision + tools + thinking; ComfyUI image-prompt writer |
 | `agentworld:35b-a3b-q4km` | 22 GB | 34.7B Q4_K_M (qwen35moe) | coding-agent candidate (benchmarks rounds 6–7); `hf.co/unsloth/Qwen-AgentWorld-35B-A3B-GGUF:UD-Q4_K_M` is a second tag on the same blob (removing it frees nothing) |
@@ -172,6 +171,8 @@ Installed models (11 tags, 10 distinct, as of 2026-10-28, ~346 GB):
 | `medgemma:27b` | 17 GB | 27.4B Q4_K_M (gemma3) | **official current MedGemma, multimodal (Text+Image)**, 30 tok/s |
 
 Removed 2026-10-28 (~137 GB): `qwen3-coder-next:q4_K_M` (52 GB) and `qwen3-coder-next:q8_0` (85 GB). The coder is served only by **llama-server :8080** now (its own GGUF in `/Users/Shared/llama-models/`, see below); anything asking Ollama for those tags gets "model not found".
+
+Archived 2026-11-02 (~109 GB freed): `huihui_ai/qwen3-next-abliterated:80b-a3b-instruct` (48 GB, failed as a coding agent in benchmarks round 1) and the oMLX trial copy `gpt-oss-120b-mxfp4-bf16` (61 GB, round 10), copied sha256-verified to the external SSD `/Volumes/ExtSSD01/model-archive/` (restore steps in its `README.txt`), then removed. Restore by copying back to the internal disk: **don't point Ollama, llama-server or ComfyUI at the SSD**. macOS's privacy check (TCC "Removable Volumes") hangs LaunchDaemons that read an external volume ([mac-studio/external-ssd-tcc.md](mac-studio/external-ssd-tcc.md)). The SSD (Samsung 990 PRO 2 TB, APFS, unencrypted, ownership on, mounts at boot without login) is for cold archives and work run from SSH.
 
 Pruned 2026-09-17 (~55 GB): `medgemma-27b-it:latest` (old import), `qwen3.6:27b` (older than 3.8; re-pulled 2026-10-15), `qwen3.8:27b-mlx` (dup digest), `qwen3-vl:8b` + `:8b-instruct` (superseded by 30b).
 
@@ -223,7 +224,7 @@ The coder runs as a second engine next to Ollama because Ollama serializes `qwen
 | Settings | `--parallel 4 -c 262144` (4×64K, raised from 4×32K on 2026-09-23 — Qwen Code's base prompt is ~17K; cost +1.6 GB), `-fa on -ctk/-ctv q8_0`, `--sleep-idle-seconds 300`, `--metrics` |
 | Memory | 48.8 GB loaded (47.2 at 32K slots); **0.2 GB asleep** after 5 idle min; wake 3 s warm / ~25–50 s cold |
 
-**Memory sharing with Ollama.** Ollama cannot see llama-server's memory: loading `gpt-oss:120b` while the coder was awake pushed swap 0.9→11.6 GB in 30 s (test aborted). Sharing works by time: both engines unload after 5 idle minutes. While the coder is awake, only Ollama models up to ~35 GB are safe alongside it (`qwen3-vl:30b`, `qwen3.8:27b`, `medgemma:27b`, `gemma-4:48b` borderline at 33 GB). **Not safe** alongside: `gpt-oss:120b`, `openbiollm-70b`, `qwen3-next-abliterated`, and Ollama's own coder tags.
+**Memory sharing with Ollama.** Ollama cannot see llama-server's memory: loading `gpt-oss:120b` while the coder was awake pushed swap 0.9→11.6 GB in 30 s (test aborted). Sharing works by time: both engines unload after 5 idle minutes. While the coder is awake, only Ollama models up to ~35 GB are safe alongside it (`qwen3-vl:30b`, `qwen3.8:27b`, `medgemma:27b`, `gemma-4:48b` borderline at 33 GB). **Not safe** alongside: `gpt-oss:120b` and `openbiollm-70b`.
 
 **Agent CLI on k3-node1 (in progress, 2026-09-23):** planning notes in repo `node1-coder-cli/` (endpoint facts, CLI choice, install, test plan, open questions). Verified from node1: `:8080` reachable over netbird, OpenAI tool calling works.
 
