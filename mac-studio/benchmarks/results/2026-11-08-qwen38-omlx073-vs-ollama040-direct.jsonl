@@ -1,0 +1,8 @@
+{"server": "omlx", "model": "qwen3.8-27b-nvfp4", "case": "8K cold", "prompt_tok": 6914, "cached_tok": 0, "ttft_s": 20.61, "prefill_tps": 336, "decode_tps": 38.0, "total_s": 22.13}
+{"server": "omlx", "model": "qwen3.8-27b-nvfp4", "case": "8K next turn", "prompt_tok": 6926, "cached_tok": 4096, "ttft_s": 8.86, "prefill_tps": 319, "decode_tps": 37.7, "total_s": 10.03}
+{"server": "omlx", "model": "qwen3.8-27b-nvfp4", "case": "30K cold", "prompt_tok": 26069, "cached_tok": 0, "ttft_s": 84.07, "prefill_tps": 310, "decode_tps": 34.2, "total_s": 85.77}
+{"server": "omlx", "model": "qwen3.8-27b-nvfp4", "case": "30K next turn", "prompt_tok": 26081, "cached_tok": 24576, "ttft_s": 6.23, "prefill_tps": 242, "decode_tps": 33.7, "total_s": 7.27}
+{"server": "ollama", "model": "qwen3.8:27b", "case": "8K cold", "prompt_tok": 6914, "cached_tok": null, "ttft_s": 21.41, "prefill_tps": 323, "decode_tps": 51.1, "total_s": 22.42}
+{"server": "ollama", "model": "qwen3.8:27b", "case": "8K next turn", "prompt_tok": 6926, "cached_tok": null, "ttft_s": 21.29, "prefill_tps": 325, "decode_tps": 56.3, "total_s": 22.4}
+{"server": "ollama", "model": "qwen3.8:27b", "case": "30K cold", "prompt_tok": 26069, "cached_tok": null, "ttft_s": 87.28, "prefill_tps": 299, "decode_tps": 48.2, "total_s": 88.5}
+{"server": "ollama", "model": "qwen3.8:27b", "case": "30K next turn", "prompt_tok": 26081, "cached_tok": null, "ttft_s": 5.62, "prefill_tps": 4652, "decode_tps": 43.2, "total_s": 6.89}

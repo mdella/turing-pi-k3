@@ -1,0 +1,202 @@
+[
+{
+  "model": "q38om7",
+  "ollama_model": "omlx/qwen3.8-27b-nvfp4",
+  "run": 1,
+  "exit_code": 143,
+  "wall_s": 1800,
+  "gen_tok_s": 32.4,
+  "turns": 0,
+  "mem_peak_gb": 53.5,
+  "swap_peak_gb": 24.9,
+  "defect_count": 2,
+  "defects": [
+    "build-timeout",
+    "ruff-fails"
+  ],
+  "defect_detail": [
+    {
+      "code": "build-timeout",
+      "detail": "TIMEOUT after 1800s (killed mid-build)"
+    },
+    {
+      "code": "ruff-fails",
+      "detail": "Found 1 error."
+    }
+  ],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "FAIL",
+    "README_lines": 165,
+    "DESIGN_lines": 127
+  }
+}
+,
+{
+  "model": "q38c40",
+  "ollama_model": "qwen3.8:27b",
+  "run": 1,
+  "exit_code": 143,
+  "wall_s": 1800,
+  "gen_tok_s": 0.0,
+  "turns": 0,
+  "mem_peak_gb": 72.3,
+  "swap_peak_gb": 24.9,
+  "defect_count": 3,
+  "defects": [
+    "build-timeout",
+    "ruff-fails",
+    "missing-doc"
+  ],
+  "defect_detail": [
+    {
+      "code": "build-timeout",
+      "detail": "TIMEOUT after 1800s (killed mid-build)"
+    },
+    {
+      "code": "ruff-fails",
+      "detail": "[*] 4 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`)."
+    },
+    {
+      "code": "missing-doc",
+      "detail": "docs/DESIGN.md absent or empty"
+    }
+  ],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "FAIL",
+    "README_lines": 173
+  }
+}
+,
+{
+  "model": "q38om7",
+  "ollama_model": "omlx/qwen3.8-27b-nvfp4",
+  "run": 2,
+  "exit_code": 0,
+  "wall_s": 1556,
+  "gen_tok_s": 32.6,
+  "turns": 36,
+  "mem_peak_gb": 53.3,
+  "swap_peak_gb": 24.9,
+  "defect_count": 0,
+  "defects": [],
+  "defect_detail": [],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "pass",
+    "README_lines": 174,
+    "DESIGN_lines": 197
+  }
+}
+,
+{
+  "model": "q38c40",
+  "ollama_model": "qwen3.8:27b",
+  "run": 2,
+  "exit_code": 143,
+  "wall_s": 1800,
+  "gen_tok_s": 0.0,
+  "turns": 0,
+  "mem_peak_gb": 66.3,
+  "swap_peak_gb": 24.9,
+  "defect_count": 3,
+  "defects": [
+    "build-timeout",
+    "pytest-fails",
+    "ruff-fails"
+  ],
+  "defect_detail": [
+    {
+      "code": "build-timeout",
+      "detail": "TIMEOUT after 1800s (killed mid-build)"
+    },
+    {
+      "code": "pytest-fails",
+      "detail": "8 failed, 36 passed in 0.15s"
+    },
+    {
+      "code": "ruff-fails",
+      "detail": "[*] 7 fixable with `--fix`."
+    }
+  ],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "FAIL",
+    "ruff": "FAIL",
+    "README_lines": 157,
+    "DESIGN_lines": 189
+  }
+}
+,
+{
+  "model": "q38om7",
+  "ollama_model": "omlx/qwen3.8-27b-nvfp4",
+  "run": 3,
+  "exit_code": 0,
+  "wall_s": 900,
+  "gen_tok_s": 34.0,
+  "turns": 24,
+  "mem_peak_gb": 48.2,
+  "swap_peak_gb": 24.9,
+  "defect_count": 0,
+  "defects": [],
+  "defect_detail": [],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "pass",
+    "README_lines": 170,
+    "DESIGN_lines": 159
+  }
+}
+,
+{
+  "model": "q38c40",
+  "ollama_model": "qwen3.8:27b",
+  "run": 3,
+  "exit_code": 143,
+  "wall_s": 1800,
+  "gen_tok_s": 0.0,
+  "turns": 0,
+  "mem_peak_gb": 67.4,
+  "swap_peak_gb": 24.9,
+  "defect_count": 2,
+  "defects": [
+    "build-timeout",
+    "ruff-fails"
+  ],
+  "defect_detail": [
+    {
+      "code": "build-timeout",
+      "detail": "TIMEOUT after 1800s (killed mid-build)"
+    },
+    {
+      "code": "ruff-fails",
+      "detail": "[*] 3 fixable with `--fix`."
+    }
+  ],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "FAIL",
+    "README_lines": 177,
+    "DESIGN_lines": 162
+  }
+}
+]

@@ -2,7 +2,7 @@
 
 Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra, 96 GB unified)? Every round below gives Claude Code, pointed at a local model through `claude-local` (Claude Code → Ollama `/v1/messages`), the same autonomous build task and then checks what it produced.
 
-**Current answer:** `qwen3.6:27b` is still the most reliable model (1 defective build in 11 scored runs on Ollama, 0 in 3 on oMLX). `qwen3-coder-next` (80B-A3B MoE) also passed and is ~2.5× faster; it is the model now served full-time by `llama-server` on :8080. The strongest new candidate is **`Qwen-AgentWorld-35B-A3B`** (round 6): fast builds (5.7 min mean, ~56 tok/s, 22 GB) and 8 of 9 clean on Ollama — one build crashed on a corrupt data file. Served by **oMLX** instead of Ollama (round 7), the same model built ~30 % faster (3.9 min, ~89 tok/s) but 1 of 3 builds was defective, too few runs to tell the engines apart on quality. **`qwen3.8` 27B** failed on Ollama (8 of 9 scored builds defective, mostly timeouts) but built **3 of 3 clean on oMLX** (round 9) — same nvfp4 weights, and Ollama decodes faster; it loses because it re-processes the whole conversation every turn. **`gpt-oss-120b`** (round 10) went 0 for 6 on both engines: on oMLX it finished fast but shipped packages that don't install and skipped the docs; on Ollama it hit the same re-processing problem and timed out. Everything else tested either failed the build or ran out the clock.
+**Current answer:** `qwen3.6:27b` is still the most reliable model (1 defective build in 11 scored runs on Ollama, 0 in 3 on oMLX). `qwen3-coder-next` (80B-A3B MoE) also passed and is ~2.5× faster; it is the model now served full-time by `llama-server` on :8080. The strongest new candidate is **`Qwen-AgentWorld-35B-A3B`** (round 6): fast builds (5.7 min mean, ~56 tok/s, 22 GB) and 8 of 9 clean on Ollama — one build crashed on a corrupt data file. Served by **oMLX** instead of Ollama (round 7), the same model built ~30 % faster (3.9 min, ~89 tok/s) but 1 of 3 builds was defective, too few runs to tell the engines apart on quality. **`qwen3.8` 27B** failed on Ollama (8 of 9 scored builds defective, mostly timeouts) but built **3 of 3 clean on oMLX** (round 9; 2 of 3 in round 11 after upgrading both engines) — same nvfp4 weights, and Ollama decodes faster; it loses because it re-processes the whole conversation every turn. **`gpt-oss-120b`** (round 10) went 0 for 6 on both engines: on oMLX it finished fast but shipped packages that don't install and skipped the docs; on Ollama it hit the same re-processing problem and timed out. Everything else tested either failed the build or ran out the clock.
 
 > `qwen3.6:27b` was removed from Ollama on 2026-09-23 and re-pulled on 2026-10-15 for round 8, so `claude-local`'s default works again.
 
@@ -20,8 +20,8 @@ Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra,
 | `Qwen-AgentWorld-35B-A3B` (Ollama) | GGUF UD-Q4_K_M, 35B-A3B MoE, 22 GB | 9 | 1 | 5.7 min | ~56 | 8/9 clean; one error-handling defect. Needs the Modelfile fix (see round 6). |
 | `Qwen-AgentWorld-35B-A3B` (oMLX) | MLX oQ4 (~4.6 bpw), 20 GB | 3 | 1 | **3.9 min** | ~89 | Fastest yet; same model on a different engine (round 7). One build's `done`/`delete` rejected the ids `list` shows. |
 | `qwen3.6:27b-mlx` | MLX | 1 | 1 | timeout | n/a | Correct build, but too slow — hit the 30-min cap at 71 turns. |
-| `Qwen3.8-27B-nvfp4` (oMLX) | MLX nvfp4, 16 GB | 3 (+1 void) | **0** | 23.2 min | ~31 | Round 9. Clean every time, but slow: ~2.5× qwen3.6's build time on the same engine. |
-| `qwen3.8:27b` (Ollama MLX) | MLX nvfp4 (tagged `-mlx` until Sep) | 6 (+2 unscored) | 5 | 29.3 min | ~45–50 ‡ | Round 4 2/3, round 9 3/3 — all five defects are timeouts. ~2 min per turn: re-prefills the full context each turn. |
+| `Qwen3.8-27B-nvfp4` (oMLX) | MLX nvfp4, 16 GB | 6 (+1 void) | 1 | 23.4 min | ~32 | Rounds 9 + 11. 5/6 clean (the defect: a timeout one ruff error short), but slow: ~2.5× qwen3.6's build time on the same engine. |
+| `qwen3.8:27b` (Ollama MLX) | MLX nvfp4 (tagged `-mlx` until Sep) | 9 (+2 unscored) | 8 | 29.5 min | ~45–55 ‡ | Round 4 2/3, rounds 9 and 11 3/3 each (0.34.3 and 0.40.15) — all defects are timeouts. Cache reuse stops at ~20 K tokens, so it re-reads the rest every turn. |
 | `gpt-oss-120b-mxfp4-bf16` (oMLX) | MLX MXFP4 experts + bf16, 116.8B MoE (~5.1B active), 65 GB | 3 | **3** | 12.4 min | ~58 | Round 10. Fast, but sloppy: 2 builds' packages don't install (no `[build-system]`), no build wrote DESIGN.md, 6–7 tests each. |
 | `gpt-oss:120b` (Ollama) | GGUF MXFP4, 65 GB | 3 | **3** | timeout | ~49 | Round 10. ~60 s per turn for ~100 output tokens — re-prefills ~45 K tokens every turn. 32–36 turns in 30 min. |
 | `qwen3.8:27b` (GGUF, deleted) | GGUF Q4_K_M | 3 | **3** | timeout | 15.7 | Reasons instead of acting (8 turns/build). |
@@ -29,7 +29,7 @@ Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra,
 | `huihui_ai/qwen3-next-abliterated:80b-a3b-instruct` | GGUF | 1 | **1** | 99 min | ~39 | Failed: 70 ruff errors, empty README. |
 
 † Round 1 was scored by independently re-running the model's own tests + ruff + a doc check, not by the black-box acceptance test used from round 2 on.
-‡ Direct-benchmark decode (round 9); its builds timed out, so there are no in-build numbers.
+‡ Direct-benchmark decode (rounds 9 and 11); its builds timed out, so there are no in-build numbers.
 
 ---
 
@@ -323,6 +323,49 @@ The oMLX defects were reproduced by hand (`uv run taskcli --help` → "Failed to
 
 ---
 
+## Round 11 — 2026-11-08: qwen3.8 27B again, oMLX 0.7.3 vs Ollama 0.40.15
+
+Round 9 repeated after upgrading both engines: oMLX 0.7.0 → **0.7.3**, Ollama 0.34.3 → **0.40.15**. Same nvfp4 weights, sampling and settings as round 9; llama-server stopped (`ai-mem big`). Question: does either upgrade change speed, and does Ollama 0.40 still re-process the whole conversation every Claude Code turn?
+
+**Direct measurements** (same cases as round 9):
+
+| | oMLX 0.7.3 | Ollama 0.40.15 |
+|---|---|---|
+| Decode, 7 K-token prompt | 38 tok/s | **51–56 tok/s** |
+| Decode, 26 K-token prompt | 34 tok/s | **43–48 tok/s** |
+| Prefill, cold | ~310–335 tok/s | ~300–325 tok/s |
+| 26 K prompt, cold → first token | 84 s | 87 s |
+| 26 K conversation, next turn | 6.2 s | **5.6 s** |
+| 7 K conversation, next turn | **8.9 s** | 21.3 s (full re-prefill) |
+
+Neither upgrade moved the numbers: within a few percent of round 9 on both engines. Ollama's 7 K next-turn miss is the same one 0.34.3 showed — a short prompt sits below the hybrid model's first cache checkpoint, so nothing is reused. Raw: [`2026-11-08-qwen38-omlx073-vs-ollama040-direct.jsonl`](results/2026-11-08-qwen38-omlx073-vs-ollama040-direct.jsonl)
+
+**taskcli builds**, interleaved, 30-min cap:
+
+| Engine | Run | Wall | Turns | Gen tok/s | Result |
+|---|---|---|---|---|---|
+| oMLX | 1 | timeout | 11 § | 32.4 | ❌ `build-timeout`, `ruff-fails` (1 error) — tests pass, README 165 / DESIGN 127 lines; nearly done |
+| oMLX | 2 | 1556 s | 36 | 32.6 | ✅ tests pass, ruff clean, README 174 / DESIGN 197 lines |
+| oMLX | 3 | 900 s | 24 | 34.0 | ✅ tests pass, ruff clean, README 170 / DESIGN 159 lines |
+| Ollama | 1 | timeout | 12 § | n/a | ❌ `build-timeout`, `ruff-fails`, `missing-doc` (no DESIGN.md) |
+| Ollama | 2 | timeout | 23 § | n/a | ❌ `build-timeout`, `pytest-fails` (8 of 44 fail), `ruff-fails` |
+| Ollama | 3 | timeout | 20 § | n/a | ❌ `build-timeout`, `ruff-fails` (3 errors) |
+
+§ Counted from the session transcripts (a timed-out build writes no usage report).
+
+| Engine | Defective | Mean wall | Gen tok/s | Prompt served from cache | Peak system memory |
+|---|---|---|---|---|---|
+| oMLX 0.7.3 | 1/3 | 1419 s | 33.0 | 92–97 % | 48.2–53.5 GB |
+| Ollama 0.40.15 | 3/3 | 1800 s (cap) | n/a | ~20 K tokens per turn, flat | 66.3–72.3 GB |
+
+**Ollama 0.40 still re-processes the conversation every turn — and now its log shows where.** 0.40 logs each request's prefix-cache hit (`cache hit total= matched=`). Across the builds, `matched` stayed at **~19.9–20.3 K tokens** every turn while the prompt grew to 36–52 K, so everything after the first ~20 K (the system prompt and tool schemas, roughly) was re-read each turn. That confirms round 9's inference from timing. The likely mechanism: the qwen3.8 renderer drops earlier turns' thinking blocks from the prompt, so the conversation the model sees differs from what was cached right after the first assistant turn; a full-attention cache would simply be trimmed back to that point, but qwen3.8's recurrent (Gated DeltaNet) layers can only rewind to a saved checkpoint, and the last one that still matches is ~20 K in. Still an inference — the [Hermes chat test](#hermes-chat-ollama-prompt-cache-test--2026-11-08) (thinking off, append-only) reused its cache fine on the same model, which fits.
+
+oMLX's one defect is a timeout one ruff error short of clean; with round 9 that is 5 of 6 clean, ~23 min per build. Ollama 0.40 loads qwen3.8 at ~30 GB with a 64 K context, and its builds peaked ~15–20 GB higher than oMLX's.
+
+**Verdict:** the upgrades change nothing. qwen3.8 still needs oMLX for agent work, and stays too slow for `claude-local`. Raw: [`2026-11-08-qwen38-omlx073-vs-ollama040.json`](results/2026-11-08-qwen38-omlx073-vs-ollama040.json)
+
+---
+
 ## Hermes chat: Ollama prompt-cache test — 2026-11-08
 
 Not a coding round. Hermes (the Signal / Open WebUI assistant) is mostly conversation, so the question was whether `qwen3.8:27b` on Ollama could serve it efficiently, given that rounds 9–10 showed Ollama re-reading the whole context on every Claude Code turn.
@@ -365,7 +408,7 @@ Decode was 43–62 tok/s throughout. Cold prefill is ~305 tok/s, so one full rea
 Harness: [`taskcli-harness/`](taskcli-harness/). Copies of the scripts in `~/projects/taskcli-harness/` on the Mac Studio.
 
 ```bash
-./run-comparison.sh 3          # 3 builds per model -> comparison-results.json (~35 min round 7, ~1 h round 8, ~2.7 h round 9, ~2.1 h round 10, ~4 h older 27B rounds)
+./run-comparison.sh 3          # 3 builds per model -> comparison-results.json (~35 min round 7, ~1 h round 8, ~2.7 h round 9, ~2.1 h round 10, ~2.7 h round 11, ~4 h older 27B rounds)
 ./run-chunk.sh 1               # one build per model, archived as chunk-1.json
 ./acceptance-test.py <dir>     # score one build directory
 ./check-ollama-release.sh      # has a stable Ollama newer than the baseline landed?
@@ -380,5 +423,5 @@ Gotchas:
 - **Check the Ollama *server* version**, not the client. The daemon is a jax-owned LaunchDaemon; `brew upgrade ollama` swaps the binary but the running server keeps the old build until restarted. `ollama --version` and `/api/version` can disagree — the harness guard reads `/api/version`.
 - **Effective agent speed ≪ raw tok/s.** Every turn re-reads the growing context (the coder's round-1 build: 2.65 M input vs 14.9 K output tokens over 73 turns), so context handling matters as much as generation speed.
 - **Don't run the direct benchmarks and a build round at the same time.** They share the server (and `prefill-bench.py`/the harness each unload models): round 9's first oMLX build and half its oMLX interleave numbers were void for this.
-- On Ollama 0.34.3 the harness's server-throughput section prints "no samples found", and a timed-out build has no Claude Code usage report — count turns from the session transcript (`~/.claude/projects/-Users-mdella-projects-taskcli-cmp-<tag>-<n>/`).
+- On Ollama 0.34.3 and 0.40.15 the harness's server-throughput section prints "no samples found", and a timed-out build has no Claude Code usage report — count turns from the session transcript (`~/.claude/projects/-Users-mdella-projects-taskcli-cmp-<tag>-<n>/`).
 - `run-chunk.sh` refers to a `merge-chunks.py` that was never written; chunks have to be merged by hand (each reports `run: 1`).

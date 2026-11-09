@@ -140,9 +140,16 @@ RESULTS="$HERE/comparison-results.json"
 # Harmony "Reasoning: medium" default). 65 GB leaves no room for llama-server:
 # `ai-mem big` first, and only one engine's copy may be resident at a time.
 # Round 9 list: q38om:omlx/qwen3.8-27b-nvfp4 q38c:qwen3.8:27b (+ q38om4 replacement)
+#
+# 2026-11-08 (round 11): round 9 again on upgraded engines -- qwen3.8 27B nvfp4
+# on oMLX 0.7.3 (was 0.7.0) and on Ollama 0.40.15 (was 0.34.3). Same weights,
+# sampling and settings as round 9; llama-server stopped as in rounds 7-9.
+# Question: does either upgrade change speed, and does Ollama 0.40 still
+# re-prefill the whole context every Claude Code turn?
+# Round 10 list: gpoom:omlx/gpt-oss-120b-mxfp4 gpoc:gpt-oss:120b (oMLX copy archived)
 MODELS=(
-  "gpoom:omlx/gpt-oss-120b-mxfp4"
-  "gpoc:gpt-oss:120b"
+  "q38om7:omlx/qwen3.8-27b-nvfp4"
+  "q38c40:qwen3.8:27b"
 )
 OMLX_URL="${OMLX_URL:-http://127.0.0.1:8000}"
 
