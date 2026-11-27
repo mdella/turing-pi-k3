@@ -182,9 +182,9 @@ Git over SSH goes to `git.geekstyle.net`, not through Cloudflare (see "Git over 
 | `mac-studio-ci` | shell (no containers) | Mac Studio, `/Users/gitlab-ci/gitlab-runner/`, LaunchDaemon `com.mdella.gitlab-runner-ci`, runs as the non-admin user `gitlab-ci`; **project/group runner for cheshire** | `macos`, `arm64`, `shell`, `metal`, `mac-studio` (`arm64` replaced a wrong `amd64` 2026-10-30) | **no** |
 | `mac-studio-docker` | Docker (Linux arm64 containers) | Mac Studio, `~/gitlab-runner/` (mdella), LaunchDaemon `com.mdella.gitlab-runner`; containers run in mdella's Colima VM | `docker`, `mac-studio-docker` | **no** |
 
-Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.5.8; cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.4.3 until the owner runs `mac-runner-upgrade.sh 19.5.4` on the Mac. Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
+Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.5.8; cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.5.4 (2026-11-27, `mac-runner-upgrade.sh v19.5.4`). Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
 
-**Mac Studio runners.** Two `gitlab-runner` 19.4.1 processes, one per Unix user:
+**Mac Studio runners.** Two `gitlab-runner` 19.5.4 processes, one per Unix user:
 
 - **`mac-studio-ci` (shell) runs as `gitlab-ci`**, a hidden standard user (uid/gid 450, password `*`, no
   login) that is in neither `admin` nor `staff`. `mdella` is an admin, so the original shell runner
@@ -512,6 +512,13 @@ sign-in and Pages 200, 3 runners online. 19.5 queues new batched background migr
 "GitLab is up" probe from node1; check `/users/sign_in` for 200 instead.
 
 Runners stay on 19.4.3 for now (runner ≤ GitLab holds). Runner 19.5.2 / chart 0.94.2 is available for the next round.
+
+## Mac runners 19.4.3 → 19.5.4 (2026-11-27)
+
+The k3s runner went to 19.5.4 (chart 0.94.4) on 2026-11-26 with GitLab 19.5.8. The two Mac Studio runners followed a day
+later: `bash mac-runner-upgrade.sh v19.5.4` (from `cd /`). Both came back on their own this time, no kickstart needed;
+`gitlab-runner verify` → both valid. Old binaries kept as `gitlab-runner.19.4.3`. Runner 19.6 / chart 0.95.x waits for
+GitLab 19.6.
 
 ## LFS over pure SSH (2026-11-03)
 
