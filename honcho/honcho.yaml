@@ -147,7 +147,7 @@ spec:
         # Honcho bootstrap: migrations create vector(1536); resize to EMBEDDING_VECTOR_DIMENSIONS (768)
         # before the API/deriver start (their validators refuse a mismatch). Idempotent.
         - name: db-bootstrap
-          image: ghcr.io/plastic-labs/honcho:v3.4.1@sha256:dc55e09c1df00374fc887b39d123d60b7a3556c9bbfdaea4b1d3da7a6fd87c36
+          image: ghcr.io/plastic-labs/honcho:v3.7.0@sha256:c504f51e124ee225634251b3c99cdb324667d0e7355982dad0cc7a9fb75d8b81
           command:
             - sh
             - -c
@@ -157,7 +157,7 @@ spec:
             - secretRef: { name: honcho-secrets }
       containers:
         - name: api
-          image: ghcr.io/plastic-labs/honcho:v3.4.1@sha256:dc55e09c1df00374fc887b39d123d60b7a3556c9bbfdaea4b1d3da7a6fd87c36
+          image: ghcr.io/plastic-labs/honcho:v3.7.0@sha256:c504f51e124ee225634251b3c99cdb324667d0e7355982dad0cc7a9fb75d8b81
           command: ["sh", "docker/entrypoint.sh"]
           envFrom:
             - configMapRef: { name: honcho-env }
@@ -174,14 +174,6 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 1Gi }
-          volumeMounts:
-            - name: anthropic-patch     # local fix: Claude 5 models reject prefill (patches/)
-              mountPath: /app/src/llm/backends/anthropic.py
-              subPath: anthropic.py
-              readOnly: true
-      volumes:
-        - name: anthropic-patch
-          configMap: { name: honcho-anthropic-patch }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -206,7 +198,7 @@ spec:
                   - { key: kubernetes.io/hostname, operator: NotIn, values: [k3-node1] }
       containers:
         - name: deriver
-          image: ghcr.io/plastic-labs/honcho:v3.4.1@sha256:dc55e09c1df00374fc887b39d123d60b7a3556c9bbfdaea4b1d3da7a6fd87c36
+          image: ghcr.io/plastic-labs/honcho:v3.7.0@sha256:c504f51e124ee225634251b3c99cdb324667d0e7355982dad0cc7a9fb75d8b81
           command: ["/app/.venv/bin/python", "-m", "src.deriver"]
           envFrom:
             - configMapRef: { name: honcho-env }
@@ -214,14 +206,6 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 1Gi }
-          volumeMounts:
-            - name: anthropic-patch     # local fix: Claude 5 models reject prefill (patches/)
-              mountPath: /app/src/llm/backends/anthropic.py
-              subPath: anthropic.py
-              readOnly: true
-      volumes:
-        - name: anthropic-patch
-          configMap: { name: honcho-anthropic-patch }
 ---
 # Reachable from netbird peers on any node's netbird IP (and the LAN) at :30800. JWT auth is on.
 apiVersion: v1

@@ -22,7 +22,7 @@ _Last updated: 2026-11-01_
 | Ghost blog | ghost | 192.168.4.204 (LAN); public https://blog.geekstyle.net via tunnel |
 | openclaw agents gateway | openclaw | 192.168.4.203 |
 | AI Services (Ollama/RKLLaMA NPU/LiteLLM/LibreTranslate/Open WebUI) | ai-services | via ingress (ai/chat/translate.geekstyle.net) |
-| Honcho agent memory (v3.0.12) + Hombre UI | honcho | API netbird `:8800` / LAN `:30800` (JWT); UI netbird `:8801` / LAN `:30801` (login) |
+| Honcho agent memory (v3.7.0) + Hombre UI | honcho | API netbird `:8800` / LAN `:30800` (JWT); UI netbird `:8801` / LAN `:30801` (login) |
 | MariaDB Galera (mariadb-operator) + ProxySQL | mariadb | ProxySQL 192.168.4.207:3306 |
 | SeaweedFS (S3) | seaweedfs | 192.168.4.208:8333; https://s3.geekstyle.net (LAN/netbird) |
 | Uptime Kuma | uptime-kuma | https://uptime.geekstyle.net (ingress, LAN/netbird only) |
@@ -94,10 +94,10 @@ Self-hosted coding-LLM + translation stack, namespace `ai-services`. Manifests a
 
 ## Honcho — agent memory (added 2026-09-24)
 
-Self-hosted [Honcho](https://github.com/plastic-labs/honcho) v3.0.12 in namespace `honcho`; full details in repo `honcho/README.md`.
+Self-hosted [Honcho](https://github.com/plastic-labs/honcho) v3.7.0 in namespace `honcho`; full details in repo `honcho/README.md`.
 - **Access:** netbird peers `http://100.101.160.239:8800` (or node2 `100.101.47.92`, node3 `100.101.7.201`, node4 `100.101.238.181`); LAN `http://192.168.4.101:30800`. API, JWT required.
 - **Web UI (Hombre):** `http://100.101.160.239:8801` over netbird, `http://192.168.4.101:30801` on the LAN; login `admin`, password in secret `hombre-secrets`. Built locally, pinned to node1.
-- **Models:** deriver + summary = Mac Studio `qwen3-coder-next` (llama-server :8080); dialectic + dream = `claude-sonnet-5` (Anthropic key in secret `honcho-secrets`, needs the local prefill patch); embeddings = in-cluster Ollama `nomic-embed-text` (768 dims).
+- **Models:** deriver + summary = Mac Studio `qwen3-coder-next` (llama-server :8080); dialectic + dream = `claude-sonnet-5-5` (Anthropic key in secret `honcho-secrets`; no local patch since 3.7.0); embeddings = in-cluster Ollama `nomic-embed-text` (768 dims).
 - **Backup:** nightly 01:30 UTC `pg_dump` → Longhorn PVC `honcho-backups`, 14 days, restore-tested (SeaweedFS S3 was down).
 - **Gotchas:** tokens with `--expires` are rejected (string `exp` vs PyJWT) → issue non-expiring, workspace-scoped tokens; rotate by changing `AUTH_JWT_SECRET`. Migrations create `vector(1536)` → the API init container runs `configure_embeddings.py --yes`. Conclusions appear ~30 min after a short chat (deriver batching).
 - **netbird + NodePorts:** netbird's firewall drops traffic that kube-proxy forwards to pods, so NodePorts time out over netbird while host ports work. Honcho uses a host-network `socat` DaemonSet on :8800. Same would apply to any future service exposed to netbird.

@@ -1,6 +1,6 @@
 # Honcho — agent memory server (k3s)
 
-[Honcho](https://github.com/plastic-labs/honcho) v3.4.1 (Plastic Labs, open source): stores conversations between
+[Honcho](https://github.com/plastic-labs/honcho) v3.7.0 (Plastic Labs, open source): stores conversations between
 peers (people and agents), derives long-term "conclusions" about each peer, and answers questions about them.
 Deployed 2026-09-24. The server is API-only; a web UI (Hombre, below) is deployed alongside it.
 
@@ -74,7 +74,7 @@ Upstream also ships an MCP server (`mcp/`, not deployed) and a CLI (`honcho-cli/
 | `honcho-deriver` | Background worker that turns messages into conclusions |
 | `honcho-db` | `pgvector/pgvector:pg15` StatefulSet, 10 Gi Longhorn PVC |
 | LLM — local | Mac Studio `qwen3-coder-next` on llama-server `http://100.101.193.15:8080/v1` for **deriver + summary** (high volume, runs on every batch). Shares the coder's 4 slots with human users. |
-| LLM — Claude | **`claude-sonnet-5-5`** (Anthropic API) for **dialectic (all levels) + dream** (since 2026-09-24; `claude-sonnet-5` until 2026-10-13). Key `LLM_ANTHROPIC_API_KEY` in `honcho-secrets` (env is read at pod start → `kubectl rollout restart` after changing it). Needs the prefill patch below. Verified: low/medium/high answers in 6–8 s, prompt caching active; ~1–3 ¢ per question. |
+| LLM — Claude | **`claude-sonnet-5-5`** (Anthropic API) for **dialectic (all levels) + dream** (since 2026-09-24; `claude-sonnet-5` until 2026-10-13). Key `LLM_ANTHROPIC_API_KEY` in `honcho-secrets` (env is read at pod start → `kubectl rollout restart` after changing it). No local patch since 3.7.0 (see below). Verified: low/medium/high answers in 6–8 s, prompt caching active; ~1–3 ¢ per question. |
 | Embeddings | `EMBED_MESSAGES=true`: every message and conclusion is embedded by in-cluster Ollama (node4, CPU) `nomic-embed-text`, 768 dims, ~0.2 s per call, stored in pgvector (`VECTOR_STORE_TYPE=pgvector`). **Not Anthropic** — Anthropic has no embeddings API, so `LLM_ANTHROPIC_API_KEY` plays no part; embeddings and search keep working if that token is revoked (only questions/dream break). |
 | netbird relay | `honcho-netbird-relay` DaemonSet: `socat` on each node's host network — :8800 → API, :8801 → Hombre |
 | Placement | prefers node3/node4 (node1 hosts GitLab); Redis cache off |
@@ -125,12 +125,12 @@ a scratch DB matched the live DB (9 conclusions, 5 messages, vector dim 768).
   kubectl scale deploy/honcho-api deploy/honcho-deriver -n honcho --replicas=1
   ```
 
-## Local patch — Claude 5 models
-Honcho up to v3.4.1 (checked 2026-10-27; first written for v3.0.12) only knows Claude 4-class models reject assistant prefill; Claude 5
-models (Sonnet 5, Opus 5/5.5, Fable 5/5.1) do too, so structured-output calls would 400. `patches/anthropic-configmap.yaml`
-mounts a patched `src/llm/backends/anthropic.py` (one function, see `patches/anthropic-prefill.patch`) over the image file
-in api + deriver. **On upgrade:** regenerate from the new image's file, or drop it if upstream fixes the check.
-Also: never set `*_THINKING_BUDGET_TOKENS` or `*_TEMPERATURE` for Claude 5 models — both are rejected (400).
+## Claude 5 models (local patch retired 2026-12-03)
+Up to v3.4.1 Honcho treated only Claude 4-class models as rejecting assistant prefill, so Claude 5 structured-output
+calls returned 400 and a local patch (`src/llm/backends/anthropic.py`, mounted from a ConfigMap) fixed the check. Since
+v3.5.0 upstream reads capabilities per Claude generation (`src/llm/capabilities.py`: Claude 5.x = no prefill, adaptive
+thinking, forced `tool_choice` relaxed), so the patch, its ConfigMap and `patches/` are gone (git history has them).
+Still true: never set `*_THINKING_BUDGET_TOKENS` or `*_TEMPERATURE` for Claude 5 models.
 
 ## Install / rebuild
 ```bash
@@ -161,3 +161,23 @@ retried instead of silently dropped), summary budgets, and a smaller image (627 
    Cheshire test turn stored 4 messages with 4 embeddings and queued 4 deriver items. Hermes's key is workspace-scoped
    (401 on other workspaces). Rollback: restore the dump or the snapshot, then go back to the previous image + patch from git.
 
+
+## Upgrade 3.4.1 → 3.7.0 (2026-12-03)
+
+Why: upstream Claude 5.x support (retires the local patch), deriver reliability (a malformed queue item no longer
+stops a one-worker deriver for good; messages are queued in the same transaction they're saved in; failed summaries
+retried and logged; no rerun loop on NUL in error text; OpenAI-compatible answers nested in a tool call or without
+token counts accepted, which matters for the Mac Studio deriver model), pypdf fix for three high-severity PDF parsing
+advisories, conclusion → source-message citations, and dream run history (`POST /dreams/list`, kept indefinitely).
+Multi-tenancy (`MULTI_TENANT`) and ingest/auto workspaces stay off.
+1. API and deriver scaled to 0, then dump `honcho-2026-12-03T025814Z.dump` (Job `honcho-pre-3-7-0`; 62M, 13 tables)
+   and Longhorn snapshot `honcho-db-pre-3-7-0` of `data-honcho-db-0`.
+2. Image `v3.7.0@sha256:c504f51e…` (arm64 in the index) in init, api and deriver; patch mounts removed; ConfigMap
+   `honcho-anthropic-patch` deleted.
+3. The init container ran 3.5–3.7's migrations (tenant_id keys, concurrent index builds, dream history, webhook event
+   types, ingest tables) in well under a minute; embeddings stayed at 768 dims. The DB pod didn't restart.
+4. Checks: `/openapi.json` reports 3.7.0; the gateway pod reaches it at `honcho-api.honcho.svc.cluster.local:8000`; a
+   read-only dialectic query on workspace `hermes` (Sonnet 5.5, no patch) answered correctly in 4.9 s with Anthropic
+   200 and no fallback; deriver started clean with an empty queue and no errored items.
+   Rollback: 3.2.2+ images run against the new schema; otherwise restore the dump or the snapshot and the 3.4.1 image +
+   patch from git.
