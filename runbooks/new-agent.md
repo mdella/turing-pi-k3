@@ -55,5 +55,40 @@ IdP "Zitadel (NAME)" (oidc, PKCE, claims `urn:zitadel:iam:org:project:roles`) �
 only, auto-redirect, allow policy with the emails) → tunnel rule before the 404 catch-all → proxied CNAME to
 `<tunnel-id>.cfargotunnel.com`. Check: `https://NAME.geekstyle.net/` → 302 to cloudflareaccess.com.
 
-## 6. Finish
+## 6. Optional: presentations (deck-harness)
+Worked example: Baltar for PERSON (2026-12-04). Works without a sandbox: GitLab CI builds the decks.
+1. **Access (owner OK):** `USER` and `NAME-bot` Reporter on `deck-harness` (project 11) and `deck-template` (12),
+   project-level only (the rest of `members/cheshire/presentations` stays private). Add `geekstyle/members/USER` to
+   deck-harness's CI/CD job token **groups** allowlist (`POST /projects/11/job_token_scope/groups_allowlist`), or its
+   pipelines can't pull the harness image.
+2. **Tools:** in the profile's `mcp_servers.repos.env` set
+   `REPO_FILES_DECK_TEMPLATE: "geekstyle/members/cheshire/presentations/deck-template"`. That adds `repo_create_deck`
+   (copies the template, CI file included, so the agent never writes CI; the title goes on branch `draft`, `main`
+   keeps the template) and `repo_deck_check` (pipeline state, layout report, failed-job log tail, up to 8 slide
+   thumbnails as images). The MCP server restarts only with the gateway (ledger check first).
+3. **Skill:** copy [`../baltar/skills/lecture-decks/SKILL.md`](../baltar/skills/lecture-decks/SKILL.md) to
+   `profiles/NAME/skills/productivity/lecture-decks/SKILL.md` and change the person and group names.
+4. **Theme:** new decks are `theme: stock` (harness v2.0.0+). `geekstyle` is the owner's look; only on request.
+5. **Publishing:** merging a deck to `main` publishes the site and PDFs publicly (Pages access control is off
+   instance-wide). The skill has the agent draft on a branch and the person merge an MR.
+6. **Check:** have the agent create a test deck, then `repo_deck_check` on `draft` must show a green layout check
+   and slide images.
+
+## 7. Optional: Obsidian vault without a sandbox
+Worked example: `geekstyle/members/USER/vault` (2026-12-04). Cheshire's and Luna's vaults are mounted in their
+sandboxes (`vault-sync` sidecar); an agent without a sandbox uses the repo tools on the repo directly instead.
+1. Create the private repo `geekstyle/members/USER/vault` as `NAME-bot` (no new access needed: the bot is already
+   Maintainer of the group). Seed it with [`../baltar/vault/README.md`](../baltar/vault/README.md) (the person's
+   phone setup), a `.gitignore` (`.obsidian/workspace*.json`, `.obsidian/plugins/obsidian-git/data.json`,
+   `.trash/`) and a `NAME/` folder for the agent's own notes.
+2. **No Git LFS** in this vault: the phone Git clients (Obsidian Git plugin on mobile = isomorphic-git, GitSync)
+   don't support it. The README asks for JPG/PNG and small files.
+3. Add a "notes vault" section to `SOUL.md`: private to the person, the agent writes in its own folder, other notes
+   only on request (see [`../baltar/SOUL.md`](../baltar/SOUL.md)).
+4. The person makes their own PAT (`read_repository` + `write_repository`); never in chat. Checked 2026-12-04:
+   phone-style clients reach scm's git-over-HTTPS through Cloudflare (401 = asks for login, no 1010 block).
+
+## 8. Finish
 Real reply through the site, docs (`NAME/README.md`, cloudflare/README, cluster notes), memory.
+Owner CLI to the profile: `kubectl -n hermes exec -it deploy/hermes -c gateway -- hermes -p NAME chat`. Hermes 0.23
+needs `~/.hermes/gateway.sock` at 0600; if it says "unsafe_control_permissions", see hermes/README Gotchas.

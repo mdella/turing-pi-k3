@@ -13,6 +13,11 @@ subgroups there (subgroups need Maintainer on the parent group). Guards: never w
 is code that runs on the cluster's runner); `write_prefix` limits where writes may land (the public Pages repo: docs/).
 Uploads of local files only from the profile's media caches (UPLOAD_ROOTS).
 
+Decks (optional, 2026-12-04): REPO_FILES_DECK_TEMPLATE = full path of the deck-harness starter repo. Adds
+repo_create_deck (new private repo = a copy of that template, CI file included: the CI content comes from the
+template, never from the agent, so the CI-file guard still holds) and repo_deck_check (latest pipeline of a branch:
+job states, the layout report, the tail of a failed job's log, and chosen slide thumbnails as images).
+
 GitLab is reached in-cluster (GITLAB_URL + GITLAB_HOST header), not via Cloudflare (its bot protection blocks
 non-browser clients). Repo: turing-pi-k3/hermes/mcp/repo_files.py.
 """
@@ -37,6 +42,8 @@ ROOTS = [Path(p).resolve() for p in os.environ.get("UPLOAD_ROOTS", "").split(":"
 BRANCH = "main"
 MAX_TEXT = 512 * 1024
 MAX_UPLOAD = 20 * 1024 * 1024
+DECK_TEMPLATE = os.environ.get("REPO_FILES_DECK_TEMPLATE", "").strip().strip("/")
+MAX_THUMBS = 8
 PATH_RE = re.compile(r"^(?!/)(?!.*(^|/)\.\.?(/|$))[\w\-. /()+,@=]{1,300}$")
 FORBIDDEN = re.compile(r"(^|/)(\.gitlab-ci\.ya?ml|build\.py|\.gitlab/)", re.I)
 
@@ -179,6 +186,30 @@ TOOLS = [
                      "required": ["repo", "path"]}},
 ]
 
+if BOT and DECK_TEMPLATE:
+    TOOLS += [
+        {"name": "repo_create_deck", "description": (
+            "Start a new lecture deck: a new PRIVATE repo that is a copy of the deck template (slides/slides.md, "
+            "deck.yml, docs/, the CI that builds the decks and PDFs). Confirm the name and title with the user first. "
+            "Its site and PDFs become PUBLIC on GitLab Pages once something is merged to main."),
+         "inputSchema": {"type": "object", "properties": {
+             "namespace": {"type": "string", "description": "Group for the deck, e.g. <your group>/presentations"},
+             "name": {"type": "string", "description": "Repo name: lowercase, digits, - (e.g. intro-to-gardening)"},
+             "title": {"type": "string", "description": "The talk's title (goes into deck.yml)"},
+             "theme": {"type": "string", "enum": ["stock", "geekstyle"], "default": "stock"},
+             "description": {"type": "string"}}, "required": ["namespace", "name", "title"]}},
+        {"name": "repo_deck_check", "description": (
+            "Check a deck's latest build on a branch: job states, the layout report (LAYOUT lines = slides that "
+            "overflow, PAGES = page counts), the end of any failed job's log, and up to 8 slide pictures (960x540) "
+            "so you can see how slides look. Use after every change before telling the user it's done."),
+         "inputSchema": {"type": "object", "properties": {
+             "repo": REPO_PROP, "branch": BRANCH_PROP,
+             "deck": {"type": "string", "enum": ["talk", "takehome"], "default": "talk"},
+             "slides": {"type": "array", "items": {"type": "integer"}, "maxItems": MAX_THUMBS,
+                        "description": "Page numbers to look at (1 = first slide); omit for text only"}},
+                         "required": ["repo"]}},
+    ]
+
 
 def t_list(a):
     alias, r = _repo(a)
@@ -265,6 +296,17 @@ def _bot_req(method, url_path, body=None):
         return e.code, None
 
 
+def _raw(r, sub, limit=4 * 1024 * 1024):
+    """GET a non-JSON resource (job log, artifact file) under the project; returns (status, bytes)."""
+    req = urllib.request.Request(f"{GITLAB}/api/v4/projects/{r['pid']}{sub}",
+                                 headers={"PRIVATE-TOKEN": r["token"], "Host": HOST, "User-Agent": "hermes-repo-files/1.2"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.status, resp.read(limit + 1)
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
 def t_projects(a):
     if not BOT:
         return "Repos: " + ", ".join(f"{k} ({v['project']})" for k, v in REPOS.items())
@@ -319,8 +361,114 @@ def t_create_group(a):
     return f"Created private group {g['full_path']} ({g['web_url']})."
 
 
+def t_create_deck(a):
+    if not (BOT and DECK_TEMPLATE):
+        raise ToolError("creating decks isn't enabled for you")
+    title = " ".join((a.get("title") or "").split())
+    if not title or len(title) > 200:
+        raise ToolError("give the talk's title (max 200 characters)")
+    theme = (a.get("theme") or "stock").strip()
+    if theme not in ("stock", "geekstyle"):
+        raise ToolError("theme: stock or geekstyle")
+    base_yml = None
+    tpl = {"pid": urllib.parse.quote(DECK_TEMPLATE, safe=""), "token": os.environ.get(BOT["token_env"], "")}
+    st, items = gl(tpl, "GET", "/repository/tree?recursive=true&per_page=100&ref=main")
+    if st != 200:
+        raise ToolError(f"can't read the deck template {DECK_TEMPLATE} (HTTP {st}); ask the owner for access")
+    actions = []
+    for it in items:
+        if it["type"] != "blob":
+            continue
+        st, data = _raw(tpl, f"/repository/files/{urllib.parse.quote(it['path'], safe='')}/raw?ref=main")
+        if st != 200:
+            raise ToolError(f"can't read {it['path']} from the template (HTTP {st})")
+        if it["path"] == "deck.yml":
+            base_yml = re.sub(r"(?m)^theme:.*\n?", "", data.decode()).rstrip("\n") + f"\ntheme: {theme}\n"
+            data = base_yml.encode()
+        actions.append({"action": "update" if it["path"] == "README.md" else "create", "file_path": it["path"],
+                        "encoding": "base64", "content": base64.b64encode(data).decode()})
+    if base_yml is None:
+        raise ToolError("the deck template has no deck.yml")
+    created = t_create({"namespace": a.get("namespace"), "name": a.get("name"),
+                        "description": a.get("description") or f"Lecture deck: {title}"})
+    full = (a.get("namespace") or "").strip().rstrip("/") + "/" + (a.get("name") or "").strip()
+    r = {"pid": urllib.parse.quote(full, safe=""), "token": os.environ.get(BOT["token_env"], "")}
+    # main = the template as is (main publishes to public Pages); the talk's title starts on branch `draft`.
+    _commit(r, f"start from {DECK_TEMPLATE.rsplit('/', 1)[-1]} (theme {theme})", actions)
+    yml = re.sub(r"(?m)^title:.*$", lambda _: "title: " + json.dumps(title, ensure_ascii=False), base_yml, count=1)
+    _commit(r, "deck.yml: title", [{"action": "update", "file_path": "deck.yml", "content": yml}], "draft", "main")
+    return (f"{created} It is a copy of the deck template (theme {theme}). Work on branch 'draft' (title already set "
+            f"there); main holds only the template until PERSON merges a merge request. Check builds with "
+            f"repo_deck_check (branch draft). Write slides in slides/slides.md.")
+
+
+def _pick_job(jobs, name):
+    js = [j for j in jobs if j["name"] == name]
+    return max(js, key=lambda j: j["id"]) if js else None
+
+
+def t_deck_check(a):
+    if not DECK_TEMPLATE:
+        raise ToolError("deck checks aren't enabled for you")
+    alias, r = _repo(a)
+    ref, _ = _branch(r, a) if r.get("bot") else (BRANCH, None)
+    st, pls = gl(r, "GET", f"/pipelines?ref={urllib.parse.quote(ref, safe='')}&per_page=1")
+    if st != 200:
+        raise ToolError(f"GitLab error (HTTP {st})")
+    if not pls:
+        return f"No pipeline for {ref} yet. A commit to the branch starts one."
+    pl = pls[0]
+    st, jobs = gl(r, "GET", f"/pipelines/{pl['id']}/jobs?per_page=50&include_retried=false")
+    jobs = jobs or []
+    out = [f"Pipeline #{pl['id']} on {ref} ({pl['sha'][:8]}): {pl['status']}",
+           "Jobs: " + ", ".join(f"{j['name']} {j['status']}" for j in sorted(jobs, key=lambda j: j["id"]))]
+    if pl["status"] in ("created", "pending", "running", "waiting_for_resource", "preparing"):
+        out.append("Still running; check again in a minute or two.")
+    for j in jobs:
+        if j["status"] == "failed" and j["name"] != "layout-check":
+            st, log = _raw(r, f"/jobs/{j['id']}/trace", 256 * 1024)
+            tail = log.decode("utf-8", "replace").replace("\r", "").splitlines()[-40:]
+            tail = [re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", l)[-300:] for l in tail]
+            out += [f"--- last lines of failed job {j['name']} ---"] + tail
+    pdf = _pick_job(jobs, "pdf")
+    images, pages = [], {}
+    if pdf and pdf["status"] == "success":
+        st, rep = _raw(r, f"/jobs/{pdf['id']}/artifacts/check/report.txt", 256 * 1024)
+        if st == 200:
+            text = rep.decode("utf-8", "replace")
+            keep = [l for l in text.splitlines() if not l.startswith("PAGE ") or l.endswith("SPILL?")]
+            out += ["--- layout report (PAGE lines only where flagged; SPILL? on an all-picture page is a known "
+                    "false alarm) ---"] + keep
+            for m in re.finditer(r"(?m)^PAGES (talk|takehome) (\d+)/", text):
+                pages[m.group(1)] = int(m.group(2))
+        deck = (a.get("deck") or "talk").strip()
+        want = [int(n) for n in (a.get("slides") or []) if str(n).isdigit()][:MAX_THUMBS]
+        if want and deck in pages:
+            w = len(str(pages[deck]))
+            for n in want:
+                if not 1 <= n <= pages[deck]:
+                    out.append(f"({deck} has no page {n}; it has {pages[deck]})")
+                    continue
+                st, png = _raw(r, f"/jobs/{pdf['id']}/artifacts/check/thumbs/{deck}-{n:0{w}d}.png", 2 * 1024 * 1024)
+                if st == 200 and png[:8] == b"\x89PNG\r\n\x1a\n":
+                    images.append((f"{deck} page {n}", base64.b64encode(png).decode()))
+                else:
+                    out.append(f"({deck} page {n}: no thumbnail, HTTP {st})")
+        elif want:
+            out.append(f"(no page count for the {deck} deck in the report)")
+    elif pdf:
+        out.append(f"The pdf job is {pdf['status']}, so there is no layout report or thumbnails yet.")
+    if ref == (gl(r, "GET", "")[1] or {}).get("default_branch") and pl["status"] == "success":
+        st, pg = gl(r, "GET", "/pages")
+        if st == 200 and pg.get("url"):
+            out.append(f"Published (public): {pg['url'].rstrip('/')}/ , take-home /takehome/ , PDFs /pdf/talk.pdf and /pdf/takehome.pdf")
+    if images:
+        out.append("Images below, in order: " + "; ".join(n for n, _ in images))
+    return {"text": "\n".join(out), "images": [b for _, b in images]}
+
+
 HANDLERS = {"repo_projects": t_projects, "repo_create_group": t_create_group, "repo_create_project": t_create, "repo_list": t_list, "repo_read": t_read, "repo_write": t_write, "repo_upload_file": t_upload,
-            "repo_delete": t_delete}
+            "repo_delete": t_delete, "repo_create_deck": t_create_deck, "repo_deck_check": t_deck_check}
 
 
 def rpc(msg):
@@ -329,20 +477,24 @@ def rpc(msg):
         return None
     if method == "initialize":
         res = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
-               "capabilities": {"tools": {"listChanged": False}}, "serverInfo": {"name": "repo_files", "version": "1.1.0"}}
+               "capabilities": {"tools": {"listChanged": False}}, "serverInfo": {"name": "repo_files", "version": "1.2.0"}}
     elif method == "ping":
         res = {}
     elif method == "tools/list":
         res = {"tools": TOOLS}
     elif method == "tools/call":
         fn = HANDLERS.get(params.get("name"))
+        images = []
         try:
             text, err = (fn(params.get("arguments") or {}), False) if fn else ("unknown tool", True)
+            if isinstance(text, dict):
+                text, images = text["text"], text.get("images", [])
         except ToolError as e:
             text, err = str(e), True
         except (OSError, ValueError) as e:
             text, err = f"GitLab unavailable: {type(e).__name__}", True
-        res = {"content": [{"type": "text", "text": text}], "isError": err}
+        res = {"content": [{"type": "text", "text": text}] + [{"type": "image", "data": b, "mimeType": "image/png"} for b in images],
+               "isError": err}
     else:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
     return {"jsonrpc": "2.0", "id": mid, "result": res}

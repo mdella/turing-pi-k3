@@ -20,7 +20,7 @@ the frozen pre-cutover copy kept for `k8s/rollback.sh`. **Do not run `hermes` on
 ## At a glance (k3s)
 | Part | Value |
 |---|---|
-| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-7ef886ef` (upstream v0.23.6 + `patches/`, built from [`image/`](image/), since 2026-12-04); command `hermes` in the container |
+| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-439344f7` (upstream v0.23.6 + `patches/`, built from [`image/`](image/), since 2026-12-04); command `hermes` in the container |
 | Gateway + dashboard | Deployment `hermes` (containers `gateway`, `dashboard`), 1 replica, Recreate, prefers node2/node3 (runs on node2) |
 | State | PVC `hermes-state` (Longhorn, 20 Gi) mounted at `/home/ubuntu/.hermes` |
 | Persona | `~/.hermes/SOUL.md` (copy: [`SOUL.md`](SOUL.md)); original saved as `SOUL.md.orig` |
@@ -614,6 +614,21 @@ it); its pass happens before the gateway creates the socket.
 
 **Rollback:** previous image `0.22.5-20261104-7c9c8df9` plus snapshot `hermes-state-pre-0-23-6` (the session DBs were
 migrated forward, so revert the volume too, not just the image).
+
+## Deck tools in the repos MCP (2026-12-04)
+
+hermes-image!11, image `0.23.6-20261204-439344f7` (also in `k8s/hermes.yaml`). `repo_files.py` gains two tools that a
+profile gets only when `mcp_servers.repos.env` sets `REPO_FILES_DECK_TEMPLATE` (bot mode; so far only Baltar):
+- `repo_create_deck`: new private repo = a copy of the deck template. The CI file comes from the template, so the
+  "never write CI files" guard stays. `main` keeps the template; the talk's title goes on branch `draft` (main
+  publishes to public Pages).
+- `repo_deck_check`: a branch's latest pipeline: job states, the layout report (flagged PAGE lines only), the end of
+  a failed job's log, and up to 8 slide thumbnails as MCP image content. Hermes 0.23 attaches those to the model as
+  real images. Readable thumbnails (960x540) need deck-harness v2.0.0.
+
+Rollout: ledger checked, one restart (about a minute), Signal and api_server connected, socket stayed 0600. Baltar's
+repos server lists both tools; Cheshire's doesn't. How to give another agent decks or a vault:
+[`../runbooks/new-agent.md`](../runbooks/new-agent.md) sections 6 and 7.
 
 ## k3s migration log (2026-10-11)
 
