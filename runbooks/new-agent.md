@@ -66,8 +66,10 @@ Worked example: Baltar for PERSON (2026-12-04). Works without a sandbox: GitLab 
    (copies the template, CI file included, so the agent never writes CI; the title goes on branch `draft`, `main`
    keeps the template) and `repo_deck_check` (pipeline state, layout report, failed-job log tail, up to 8 slide
    thumbnails as images). The MCP server restarts only with the gateway (ledger check first).
-3. **Skill:** copy [`../baltar/skills/lecture-decks/SKILL.md`](../baltar/skills/lecture-decks/SKILL.md) to
-   `profiles/NAME/skills/productivity/lecture-decks/SKILL.md` and change the person and group names.
+3. **Skill:** the reference copy is in deck-harness `docs/agent-skill/SKILL.md` (placeholders `<PERSON>`, `<GROUP>`;
+   Baltar's live copy: [`../baltar/skills/lecture-decks/SKILL.md`](../baltar/skills/lecture-decks/SKILL.md)). Put it in
+   `profiles/NAME/skills/productivity/lecture-decks/SKILL.md` with the names filled in. Example deck for the person:
+   `geekstyle/members/USER/presentations/test-deck` (kept on purpose).
 4. **Theme:** new decks are `theme: stock` (harness v2.0.0+). `geekstyle` is the owner's look; only on request.
 5. **Publishing:** merging a deck to `main` publishes the site and PDFs publicly (Pages access control is off
    instance-wide). The skill has the agent draft on a branch and the person merge an MR.
