@@ -1,8 +1,8 @@
 diff --git a/agent/auxiliary_client.py b/agent/auxiliary_client.py
-index 88f1fa59..a20ccaa6 100644
+index ca2e547d75..6b2b4425b2 100644
 --- a/agent/auxiliary_client.py
 +++ b/agent/auxiliary_client.py
-@@ -824,7 +824,7 @@ def _get_aux_model_for_provider(provider_id: str, *, prefer_fast: bool = False)
+@@ -833,7 +833,7 @@ def _get_aux_model_for_provider(provider_id: str, *, prefer_fast: bool = False)
  _API_KEY_PROVIDER_AUX_MODELS_FALLBACK: dict[str, str] = {
      "gemini": "gemini-3.6-flash", "zai": "glm-4.5-flash", "kimi-coding": "kimi-k2-turbo-preview",
      "stepfun": "step-3.5-flash", "kimi-coding-cn": "kimi-k2-turbo-preview",
@@ -11,23 +11,23 @@ index 88f1fa59..a20ccaa6 100644
      "ai-gateway": "google/gemini-3-flash", "opencode-zen": "gemini-3-flash", "opencode-go": "glm-5",
      "kilocode": "google/gemini-3.6-flash", "ollama-cloud": "nemotron-3-nano:30b",
      "tencent-tokenhub": "hy4-preview", "tencent-tokenplan": "hy4-preview",
-@@ -3090,7 +3090,7 @@ def _try_anthropic(explicit_api_key: Optional[str | Callable[[], str]] = None,
-         base_url = override_url
-     from agent.anthropic_credentials import _is_oauth_token
-     is_oauth = _is_oauth_token(token)
+@@ -2981,7 +2981,7 @@ def _try_anthropic(explicit_api_key: Optional[str | Callable[[], str]] = None,
+         from agent.anthropic_credentials import resolve_anthropic_token
+     except ImportError:
+         return None, None
 -    model = _get_aux_model_for_provider("anthropic") or "claude-haiku-4-5-20251001"
 +    model = _get_aux_model_for_provider("anthropic") or "claude-haiku-5-5"
-     if _aux_probe_active():
-         # Probe: token + adapter import resolved; skip real client construction.
-         return _AuxProbeClientStub(api_key="", base_url=base_url), model
+     # A model-scoped cooldown spares the key's other models.
+     pool_present, entry = _select_pool_entry("anthropic", requested_model or model)  # (False, None) when absent
+     # Honor config.yaml model.base_url only when provider is anthropic AND the URL is an aux Anthropic
 diff --git a/gateway/config_loader.py b/gateway/config_loader.py
-index 3328704c..9123da0b 100644
+index 2719f96058..97f42c07b1 100644
 --- a/gateway/config_loader.py
 +++ b/gateway/config_loader.py
-@@ -215,7 +215,19 @@ _SHARED_KEYS: tuple = (
+@@ -224,7 +224,19 @@ _SHARED_KEYS: tuple = (
      ("group_allowed_chats", _TELEGRAM, None),
      ("allowed_topics", _TELEGRAM, None),
-     *_plain("free_response_channels", "mention_patterns", "exclusive_bot_mentions"),
+     *_plain("free_response_channels", "mention_patterns", "voice_mention_patterns", "exclusive_bot_mentions"),
 -    ("observe_unmentioned_group_messages", _TELEGRAM, None),
 +    # LOCAL PATCH (turing-pi-k3, 2026-10-08): Signal observes unmentioned group messages too (signal.py _GroupObserver).
 +    ("observe_unmentioned_group_messages", _TELEGRAM | frozenset({Platform.SIGNAL}), None),
@@ -46,10 +46,10 @@ index 3328704c..9123da0b 100644
          "dm_policy", "allow_from", "allow_admin_from", "user_allowed_commands",
          "group_policy", "group_allow_from", "group_allow_admin_from", "group_user_allowed_commands",
 diff --git a/gateway/platforms/api_server_openai_routes.py b/gateway/platforms/api_server_openai_routes.py
-index 05e2d7b6..706e9924 100644
+index 15ed4081e7..109576c038 100644
 --- a/gateway/platforms/api_server_openai_routes.py
 +++ b/gateway/platforms/api_server_openai_routes.py
-@@ -744,10 +744,14 @@ class OpenAICompatRoutesMixin:
+@@ -786,10 +786,14 @@ class OpenAICompatRoutesMixin:
          self, body: dict[str, Any], *, session_id, gateway_session_key, model_alias) -> tuple:
          """Resolve the model_routes alias + per-request overrides ->
          ``(route, agent_overrides, error_response_or_None)``."""
@@ -67,17 +67,12 @@ index 05e2d7b6..706e9924 100644
              session_id=session_id, gateway_session_key=gateway_session_key,
              requested_model=overrides.get("requested_model"),
 diff --git a/hermes_cli/models_catalog_static.py b/hermes_cli/models_catalog_static.py
-index 821e04ce..e383084b 100644
+index a8ea169f1f..51a760a986 100644
 --- a/hermes_cli/models_catalog_static.py
 +++ b/hermes_cli/models_catalog_static.py
-@@ -221,10 +221,11 @@ _PROVIDER_MODELS: dict[str, list[str]] = {
-     "minimax-oauth": ["MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
-     "minimax-cn": list(_MINIMAX_MODELS),
-     "anthropic": [
--        "claude-fable-5.1", "claude-fable-5", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5",
-+        "claude-fable-5.1", "claude-fable-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
-+        "claude-opus-5", "claude-sonnet-5",
-         "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
+@@ -267,7 +267,7 @@ _PROVIDER_MODELS: dict[str, list[str]] = _CuratedCatalog({
+         "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
+         "claude-sonnet-5", "claude-haiku-5-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
          "claude-sonnet-4-6", "claude-opus-4-5-20251101", "claude-sonnet-4-5-20250929",
 -        "claude-opus-4-20250514", "claude-sonnet-4-20250514", "claude-haiku-4-5-20251001",
 +        "claude-opus-4-20250514", "claude-sonnet-4-20250514",  # LOCAL PATCH: Haiku 4.5 -> 5.5 (listed above)
@@ -85,10 +80,10 @@ index 821e04ce..e383084b 100644
      "deepseek": ["deepseek-flash", "deepseek-v4-pro"],
      "xiaomi": [
 diff --git a/plugins/model-providers/anthropic/__init__.py b/plugins/model-providers/anthropic/__init__.py
-index 032bede2..9bfe2988 100644
+index 32e867a1ea..80dd1e8af4 100644
 --- a/plugins/model-providers/anthropic/__init__.py
 +++ b/plugins/model-providers/anthropic/__init__.py
-@@ -49,7 +49,7 @@ class AnthropicProfile(ProviderProfile):
+@@ -53,7 +53,7 @@ class AnthropicProfile(ProviderProfile):
  anthropic = AnthropicProfile(
      name="anthropic", aliases=("claude", "claude-oauth", "claude-code"), api_mode="anthropic_messages",
      env_vars=("ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"),
@@ -98,7 +93,7 @@ index 032bede2..9bfe2988 100644
  
  register_provider(anthropic)
 diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
-index 8f21db74..5b5f881e 100644
+index 2206f94ae6..3804bc81d5 100644
 --- a/plugins/platforms/signal/adapter.py
 +++ b/plugins/platforms/signal/adapter.py
 @@ -2,6 +2,7 @@
@@ -379,7 +374,7 @@ index 8f21db74..5b5f881e 100644
              if not mentioned:
                  return
          # quote.id is the quoted message's timestamp, quote.author the quoted sender —
-@@ -490,6 +715,12 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -498,6 +723,12 @@ class SignalAdapter(BasePlatformAdapter):
              reply_to_author_id=reply_to_author,
              reply_to_author_name=quote_data.get("authorName") or quote_data.get("authorProfileName"),
              reply_to_is_own_message=self._quote_references_own_message(reply_to_id, reply_to_author),
@@ -392,7 +387,7 @@ index 8f21db74..5b5f881e 100644
          )
          logger.debug("Signal: message from %s in %s: %s", redact_phone(sender), chat_id[:20], (text or "")[:50])
          await self.handle_message(event)
-@@ -637,15 +868,31 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -645,15 +876,31 @@ class SignalAdapter(BasePlatformAdapter):
  
      def _validate_send_result(self, result: Any) -> tuple[bool, Optional[str]]:
          """Validate signal-cli send response results. Returns (success, error_message)."""
@@ -428,7 +423,7 @@ index 8f21db74..5b5f881e 100644
          return True, None
  
      @staticmethod
-@@ -723,6 +970,8 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -731,6 +978,8 @@ class SignalAdapter(BasePlatformAdapter):
              last_result, err = await self._rpc_send(params, "RPC send failed")
              if err:
                  return err

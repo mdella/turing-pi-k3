@@ -56,8 +56,8 @@ spec:
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
-            fsGroup: 1000
-            fsGroupChangePolicy: OnRootMismatch
+            # No fsGroup: Hermes keeps ~/.hermes at 0700, so OnRootMismatch never matches and kubelet re-added g+rw to
+            # every file on each run, including gateway.sock, which 0.23's CLI then refuses (needs 0600). uid 1000 owns it all.
             runAsNonRoot: true
             seccompProfile: { type: RuntimeDefault }
           containers:
@@ -114,8 +114,8 @@ spec:
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
-            fsGroup: 1000
-            fsGroupChangePolicy: OnRootMismatch
+            # No fsGroup: Hermes keeps ~/.hermes at 0700, so OnRootMismatch never matches and kubelet re-added g+rw to
+            # every file on each run, including gateway.sock, which 0.23's CLI then refuses (needs 0600). uid 1000 owns it all.
             runAsNonRoot: true
             seccompProfile: { type: RuntimeDefault }
           containers:

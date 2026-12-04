@@ -6,7 +6,7 @@ The Hermes gateway + dashboard image for the geekstyle k3s cluster: the upstream
 
 | Path | What |
 |---|---|
-| `Dockerfile` | `FROM` upstream v0.21.6 → apply `patches/` → bake extras (ddgs, edge-tts, honcho-ai) + bundle the Honcho memory plugin at a pinned commit → `/opt/geekstyle` (MCP servers, timer scripts, Mermaid) → uid 1000, `HERMES_HOME=/home/ubuntu/.hermes`, no s6 |
+| `Dockerfile` | `FROM` upstream v0.23.6 → apply `patches/` → bake extras (ddgs, edge-tts, honcho-ai) + bundle the Honcho memory plugin at a pinned commit → `/opt/geekstyle` (MCP servers, timer scripts, Mermaid) → uid 1000, `HERMES_HOME=/home/ubuntu/.hermes`, no s6 |
 | `patches/` | `signal-local.patch` (Signal observer + name trigger, Haiku 5.5 defaults, API-server profile model routes), `ssh-no-sync-back.patch` |
 | `local-mcp/` | `s3_store.py`, `repo_files.py`, `render_docs.py` (stdio MCP servers) |
 | `bin/` | `signal-allowlist-sync.py`, `dm-cost-alert.py`, `set-dashboard-password` |

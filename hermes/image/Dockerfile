@@ -4,7 +4,7 @@
 #   - local MCP servers (S3, repos, render) and the timer scripts, under /opt/geekstyle
 # Runs WITHOUT s6 in k8s: the pod command starts `hermes gateway run` / `hermes dashboard` directly as uid 1000 with
 # HERMES_HOME=/home/ubuntu/.hermes (the state volume), so absolute paths in the existing configs keep working.
-ARG HERMES_BASE=docker.io/nousresearch/hermes-agent:v0.22.5@sha256:9c5561579f3ffdf333401797094ac3a743738d6c25d40f4331c7bf77b694238d
+ARG HERMES_BASE=docker.io/nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
 FROM ${HERMES_BASE}
 
 ARG MERMAID_VERSION=11.17.2
@@ -19,8 +19,8 @@ RUN cd /opt/hermes && for p in /opt/geekstyle/patches/*.patch; do echo "applying
 # 2. Extras Hermes would lazy-install at runtime (the tree is read-only here): ddgs + edge-tts at the versions this
 #    release pins in pyproject.toml. Honcho memory left core for the plugin catalog; bundling it at the in-tree path
 #    plugins/memory/honcho makes Hermes find it there first, so 0.22's startup migration (a runtime `plugins install`
-#    from GitHub into a read-only tree) never runs. Commit = the 0.22.5 catalog's reviewed pin (plugin-catalog/honcho.yaml).
-ARG HONCHO_PLUGIN_COMMIT=e2d2aba182862deeb846e5cd4a30a41bce0ed82a
+#    from GitHub into a read-only tree) never runs. Commit = the 0.23.6 catalog's reviewed pin (plugin-catalog/honcho.yaml, plugin 1.2.0).
+ARG HONCHO_PLUGIN_COMMIT=894b88321872e01702a1aa638ddfdde6ad60f173
 ARG HONCHO_AI_VERSION=2.2.0
 RUN set -eu; cd /opt/hermes; \
     pins=$(/opt/hermes/.venv/bin/python -c 'import tomllib; x=tomllib.load(open("pyproject.toml","rb"))["project"]["optional-dependencies"]; print(" ".join(p for e in ("ddgs","edge-tts") for p in x[e]))'); \

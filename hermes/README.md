@@ -7,7 +7,7 @@
 [Pre-k3s (node1, rollback only)](#pre-k3s-node1-rollback-only)). The default profile is
 **Sorcerer Mickey**, a personal assistant reachable from **Signal** (DM + group chats); he thinks with
 **Claude Sonnet 5.5** and remembers through the self-hosted **Honcho** (`../honcho/`). The same multiplexed gateway
-also serves the **Cheshire** and **Luna** profiles to their Open WebUI front ends. Set up 2026-09-24.
+also serves the **Cheshire**, **Luna** and **Baltar** profiles to their Open WebUI front ends. Set up 2026-09-24.
 
 > Public repo: phone numbers, the Signal group ID, Signal UUIDs, the Honcho tokens and the Anthropic key are
 > **not** in these notes. They live only in the profiles' `.env`/`honcho.json` on the `hermes-state` volume and in
@@ -20,7 +20,7 @@ the frozen pre-cutover copy kept for `k8s/rollback.sh`. **Do not run `hermes` on
 ## At a glance (k3s)
 | Part | Value |
 |---|---|
-| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.21.6-<date>-<sha>` (upstream v0.21.6 + `patches/`, built from [`image/`](image/)); command `hermes` in the container |
+| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-7ef886ef` (upstream v0.23.6 + `patches/`, built from [`image/`](image/), since 2026-12-04); command `hermes` in the container |
 | Gateway + dashboard | Deployment `hermes` (containers `gateway`, `dashboard`), 1 replica, Recreate, prefers node2/node3 (runs on node2) |
 | State | PVC `hermes-state` (Longhorn, 20 Gi) mounted at `/home/ubuntu/.hermes` |
 | Persona | `~/.hermes/SOUL.md` (copy: [`SOUL.md`](SOUL.md)); original saved as `SOUL.md.orig` |
@@ -345,6 +345,10 @@ Without it the group falls back to @-mentions only, and **group replies duplicat
 - `hermes` CLI keeps printing "a previous `hermes update` … did not restart running gateways" — cosmetic after a
   gateway restart.
 - Hermes warns SQLite 3.45.1 has the WAL-reset bug; it already falls back to `journal_mode=DELETE`. Harmless.
+- **No `fsGroup` on pods that mount `hermes-state`** other than the Deployment: with `~/.hermes` at 0700, kubelet's
+  `OnRootMismatch` re-chmods the whole volume `g+rw` on every mount, and the 0.23 CLI then refuses `gateway.sock`
+  (needs 0600). If `hermes chat` says "unsafe_control_permissions", `chmod 600 ~/.hermes/gateway.sock` and find the
+  pod that mounted the volume. See "Upgrade 0.22.5 → 0.23.6".
 
 ## Web dashboard (added 2026-09-25; k3s since 2026-10-11)
 Container `dashboard` in deploy `hermes` runs `hermes dashboard --host 0.0.0.0 --port 9119 --no-open --skip-build`
@@ -561,6 +565,55 @@ Image `hermes-image:0.22.5-20261027-05572d55` (hermes-image !7). Upstream 0.22 i
 - Signal traffic flowing after the restarts; owner confirmed Mickey answers on Signal (2026-10-28).
 - Downtime: about 30 s per gateway restart (3 restarts).
 - Rollback: previous image tag `0.21.6-20261011-bdc87cea` (snapshot `hermes-state-pre-0-22-5` deleted 2026-10-28 at the owner's request; config backups `*.bak-20261027-pre-0.22.5` remain).
+
+## Upgrade 0.22.5 → 0.23.6 (2026-12-04)
+
+Image `hermes-image:0.23.6-20261204-7ef886ef` (hermes-image!10), for Mickey, Cheshire, Luna and Baltar. Includes the
+upstream security fix GHSA-p22p-9ph6-gmrh.
+- **Patches:** `signal-local.patch` 3-way merged onto 0.23.6 (config loader keeps upstream's new `voice_mention_patterns`
+  next to our Signal `observe_*` keys; Haiku 5.5 aux default re-applied; models catalog takes upstream's list;
+  pyflakes shows no new warnings). `ssh-no-sync-back.patch` follows the move of `tools/environments/ssh.py` to
+  `terminal_backends/ssh.py`; the CI smoke check greps the new path.
+- **Honcho plugin:** catalog pin `894b883` (plugin 1.2.0, `honcho-ai>=2.2.0,<3`), still bundled in-tree.
+- **Browser:** the old `browser_*` tools and agent-browser are gone; `browser_exec` (plus new `browser_cdp` and
+  `browser_dialog`) still honours each profile's `.env` `BROWSER_CDP_URL`, so the shared `hermes-browser` pod is
+  unchanged. Page titles come back with a 🐴 prefix (the harness's tab marker), and the harness reports
+  "update available 0.1.13 → 0.1.15" on stderr (harmless; it ships with the image).
+- **Tool search:** `text_to_speech` is now behind the `tool_search` / `tool_call` bridge instead of always listed. A
+  before/after snapshot of every profile/platform's resolved tools showed only that, the new browser tools where the
+  browser was already on (not Baltar), and `manage_connections` gone from Mickey's CLI/cron. TTS checked via Cheshire.
+- **Session DB schema:** the gateway migrates each profile's `state.db` (new table `resumable_subagents`) at start.
+  The dashboard container starts a few seconds earlier and logs "session store … is behind"; harmless, its reads
+  re-check on every poll.
+- **Expected warnings:** "MCP server 'gitlab' tool 'get_repository_file': suspicious description content" (false
+  positive: "file**system:**" matches the `system:` pattern; warning only, never blocks), and
+  "TERMINAL_CWD does not exist: /workspace" (the sandboxes' cwd checked locally; the SSH terminal still runs in
+  `/workspace`).
+
+**CLI needs a private control socket (fixed the same day).** 0.23's `hermes chat` reaches the gateway through
+`~/.hermes/gateway.sock` and refuses it unless it's mode 0600 ("unsafe_control_permissions … has mode 0660"). The
+gateway creates it 0600, but the CronJobs mounting `hermes-state` (`hermes-allowlist-sync`, `hermes-dm-cost-alert`,
+`cheshire-webui-alerts`) had `fsGroup: 1000` + `OnRootMismatch`. Hermes keeps `~/.hermes` at 0700, so the root
+never matches and kubelet re-added `g+rw` to **every file** on the volume each run (every 10 min), `.env` files
+included. Harmless before because uid/gid 1000 is the only user, but it broke the CLI. Fix: no `fsGroup` on those
+CronJobs (`k8s/timers.yaml`, `k8s/cheshire-webui-alerts.yaml`; they run as uid 1000, which owns everything), then a
+one-off `chmod g-rwx` across the volume. The Deployment keeps its `fsGroup` (the root-owned SSH key Secret needs
+it); its pass happens before the gateway creates the socket.
+
+**Rollout:** Longhorn snapshot `hermes-state-pre-0-23-6`, config backups `config.yaml.bak-20261204-pre-0.23.6` (default
++ cheshire, luna, baltar), delivery ledger checked (nothing pending), image bumped; downtime about a minute.
+
+**Verified:**
+- Signal connected with the 5 name-trigger patterns (local patch).
+- Gateway runs from `/opt/hermes/.venv`; cron ticks all 4 profiles.
+- `/v1/models` through the three bridges (cheshire, luna, baltar).
+- Cheshire: sandbox terminal (`/workspace`, tesseract 5.3.0), browser, GitLab MCP, TTS.
+- Luna: browser. Baltar: web search, repos tool.
+- Mickey (CLI): browser and memory.
+- Honcho received messages in all four workspaces.
+
+**Rollback:** previous image `0.22.5-20261104-7c9c8df9` plus snapshot `hermes-state-pre-0-23-6` (the session DBs were
+migrated forward, so revert the volume too, not just the image).
 
 ## k3s migration log (2026-10-11)
 

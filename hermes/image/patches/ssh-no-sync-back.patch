@@ -1,11 +1,11 @@
-diff --git a/tools/environments/ssh.py b/tools/environments/ssh.py
-index ce9ee757..062e3fae 100644
---- a/tools/environments/ssh.py
-+++ b/tools/environments/ssh.py
-@@ -289,7 +289,10 @@ class SSHEnvironment(BaseEnvironment):
-         return _popen_bash(cmd, stdin_data, env=client_env) if client_env is not None else _popen_bash(cmd, stdin_data)
+diff --git a/terminal_backends/ssh.py b/terminal_backends/ssh.py
+index ffabdd0d75..3ad6079e9d 100644
+--- a/terminal_backends/ssh.py
++++ b/terminal_backends/ssh.py
+@@ -355,7 +355,10 @@ class SSHEnvironment(BaseEnvironment):
  
      def cleanup(self):
+         self.stop_all_processes()
 -        if self._sync_manager:
 +        # geekstyle local patch: sync-back copies the sandbox's ~/.hermes (skills, caches) onto the host,
 +        # last-write-wins — a sandbox could rewrite the profile's skills. Docker mounts them read-only;
