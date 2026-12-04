@@ -90,7 +90,21 @@ sandboxes (`vault-sync` sidecar); an agent without a sandbox uses the repo tools
 4. The person makes their own PAT (`read_repository` + `write_repository`); never in chat. Checked 2026-12-04:
    phone-style clients reach scm's git-over-HTTPS through Cloudflare (401 = asks for login, no 1010 block).
 
-## 8. Finish
+## 8. Optional: bring the person's Mickey (Signal) history along
+Worked example: PERSON → Baltar (2026-12-04, PERSON agreed; Mickey's copy kept). Only the person's **1:1 DM** with
+Mickey: group chats mix other people's messages, so they never move. Get the person's consent first. The operator
+doesn't read the chat: the scripts print counts and a secret scan only.
+1. Export (read-only on Mickey's `state.db`):
+   `kubectl -n hermes exec -i deploy/hermes -c gateway -- python3 - "Display Name" < runbooks/move-signal-dm/export_dm.py`
+   Check the secret scan is all 0. Left out: tool output, Hermes' compaction summaries, failed/hidden turns.
+2. Transcript to the vault: commit `/tmp/dm-export.md` as `NAME/From Mickey/Signal chat with Mickey.md` with the
+   bot's token (from the profile's `.env`, inside the pod; never printed).
+3. Memory: `kubectl -n hermes exec -i deploy/hermes -c gateway -- python3 - NAME < runbooks/move-signal-dm/import_honcho.py`
+   (session `imported-mickey-signal`, person observed, Mickey's replies under peer `mickey` with `observe_me: false`).
+   Then watch `GET /v3/workspaces/NAME/queue/status?session_id=imported-mickey-signal` until pending is 0.
+4. Delete `/tmp/dm-export.*` from the pod. Nothing in Mickey changes.
+
+## 9. Finish
 Real reply through the site, docs (`NAME/README.md`, cloudflare/README, cluster notes), memory.
 Owner CLI to the profile: `kubectl -n hermes exec -it deploy/hermes -c gateway -- hermes -p NAME chat`. Hermes 0.23
 needs `~/.hermes/gateway.sock` at 0600; if it says "unsafe_control_permissions", see hermes/README Gotchas.
