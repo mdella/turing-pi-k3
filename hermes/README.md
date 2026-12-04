@@ -20,7 +20,7 @@ the frozen pre-cutover copy kept for `k8s/rollback.sh`. **Do not run `hermes` on
 ## At a glance (k3s)
 | Part | Value |
 |---|---|
-| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-439344f7` (upstream v0.23.6 + `patches/`, built from [`image/`](image/), since 2026-12-04); command `hermes` in the container |
+| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-78fe451d` (upstream v0.23.6 + `patches/`, built from [`image/`](image/), since 2026-12-04); command `hermes` in the container |
 | Gateway + dashboard | Deployment `hermes` (containers `gateway`, `dashboard`), 1 replica, Recreate, prefers node2/node3 (runs on node2) |
 | State | PVC `hermes-state` (Longhorn, 20 Gi) mounted at `/home/ubuntu/.hermes` |
 | Persona | `~/.hermes/SOUL.md` (copy: [`SOUL.md`](SOUL.md)); original saved as `SOUL.md.orig` |
@@ -625,6 +625,12 @@ profile gets only when `mcp_servers.repos.env` sets `REPO_FILES_DECK_TEMPLATE` (
 - `repo_deck_check`: a branch's latest pipeline: job states, the layout report (flagged PAGE lines only), the end of
   a failed job's log, and up to 8 slide thumbnails as MCP image content. Hermes 0.23 attaches those to the model as
   real images. Readable thumbnails (960x540) need deck-harness v2.0.0.
+
+**hermes-image!12** (image `0.23.6-20261204-78fe451d`): `repo_deck_check` reports only the branch head's pipeline,
+starts with `STATUS: READY / FAILED / BUILDING / WAIT`, and waits server-side (every 15 s, `wait_seconds` default 240,
+max 270; Hermes' MCP call timeout is 300 s). Agents can't sleep, so before this Baltar polled about 10 times per build;
+after it, Baltar made 1 call (READY) in a 73 s turn. The repos server handles one call at a time, so other repo calls
+from the same profile queue behind a waiting check.
 
 Rollout: ledger checked, one restart (about a minute), Signal and api_server connected, socket stayed 0600. Baltar's
 repos server lists both tools; Cheshire's doesn't. How to give another agent decks or a vault:

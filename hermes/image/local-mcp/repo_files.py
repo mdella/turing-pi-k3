@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -199,12 +200,15 @@ if BOT and DECK_TEMPLATE:
              "theme": {"type": "string", "enum": ["stock", "geekstyle"], "default": "stock"},
              "description": {"type": "string"}}, "required": ["namespace", "name", "title"]}},
         {"name": "repo_deck_check", "description": (
-            "Check a deck's latest build on a branch: job states, the layout report (LAYOUT lines = slides that "
-            "overflow, PAGES = page counts), the end of any failed job's log, and up to 8 slide pictures (960x540) "
-            "so you can see how slides look. Use after every change before telling the user it's done."),
+            "Check the build of a branch's latest commit. Waits for it (up to ~4 min per call), so call it once after a "
+            "commit, not repeatedly. First line: STATUS: READY / FAILED / BUILDING / WAIT. Then job states, the "
+            "layout report (LAYOUT lines = slides that overflow, PAGES = page counts), the end of a failed job's log, "
+            "and up to 8 slide pictures (960x540) so you can see the slides. Use after every change, before telling "
+            "the user it's done."),
          "inputSchema": {"type": "object", "properties": {
              "repo": REPO_PROP, "branch": BRANCH_PROP,
              "deck": {"type": "string", "enum": ["talk", "takehome"], "default": "talk"},
+             "wait_seconds": {"type": "integer", "default": 240, "description": "How long to wait for the build (0 = don't wait)"},
              "slides": {"type": "array", "items": {"type": "integer"}, "maxItems": MAX_THUMBS,
                         "description": "Page numbers to look at (1 = first slide); omit for text only"}},
                          "required": ["repo"]}},
@@ -408,29 +412,65 @@ def _pick_job(jobs, name):
 
 
 def t_deck_check(a):
+    """Waits server-side (agents can't sleep): re-checks every 15 s while the newest commit's pipeline is missing
+    or still building, up to `wait_seconds` (default 240; Hermes' MCP call timeout is 300 s)."""
     if not DECK_TEMPLATE:
         raise ToolError("deck checks aren't enabled for you")
+    try:
+        budget = max(0, min(int(a.get("wait_seconds", 240)), 270))
+    except (TypeError, ValueError):
+        budget = 240
+    deadline = time.monotonic() + budget
+    while True:
+        res = _deck_check_once(a)
+        text = res["text"] if isinstance(res, dict) else res
+        if not text.startswith(("STATUS: WAIT", "STATUS: BUILDING")) or time.monotonic() + 15 > deadline:
+            if budget and text.startswith(("STATUS: WAIT", "STATUS: BUILDING")):
+                note = f"(Waited {budget} s; still not done. Call again to keep waiting.)"
+                res = {"text": text + "\n" + note, "images": res.get("images", [])} if isinstance(res, dict) else text + "\n" + note
+            return res
+        time.sleep(15)
+
+
+def _deck_check_once(a):
     alias, r = _repo(a)
     ref, _ = _branch(r, a) if r.get("bot") else (BRANCH, None)
-    st, pls = gl(r, "GET", f"/pipelines?ref={urllib.parse.quote(ref, safe='')}&per_page=1")
+    # Always the pipeline of the branch's newest commit, so an older pipeline (e.g. the template's first commit
+    # right after repo_create_deck) is never mistaken for the agent's own change.
+    st, br = gl(r, "GET", f"/repository/branches/{urllib.parse.quote(ref, safe='')}")
+    if st != 200:
+        raise ToolError(f"branch {ref} not found")
+    head = br["commit"]["id"]
+    st, pls = gl(r, "GET", f"/pipelines?ref={urllib.parse.quote(ref, safe='')}&sha={head}&per_page=1")
     if st != 200:
         raise ToolError(f"GitLab error (HTTP {st})")
     if not pls:
-        return f"No pipeline for {ref} yet. A commit to the branch starts one."
+        return (f"STATUS: WAIT. No pipeline yet for the latest commit on {ref} ({head[:8]}); GitLab starts one "
+                f"within a minute of a commit.")
     pl = pls[0]
     st, jobs = gl(r, "GET", f"/pipelines/{pl['id']}/jobs?per_page=50&include_retried=false")
     jobs = jobs or []
-    out = [f"Pipeline #{pl['id']} on {ref} ({pl['sha'][:8]}): {pl['status']}",
+    pdf = _pick_job(jobs, "pdf")
+    lc = _pick_job(jobs, "layout-check")
+    broken = [j for j in jobs if j["status"] in ("failed", "canceled") and j["name"] != "layout-check"]
+    if broken:
+        status = f"STATUS: FAILED ({', '.join(j['name'] for j in broken)}). Fix it (log below) and commit again."
+    elif pdf and pdf["status"] == "success":
+        status = "STATUS: READY. The report and pictures are for your latest commit."
+        if lc and lc["status"] not in ("success", "failed"):
+            status += " (The layout-check job is still finishing; the CHECK line below is already its verdict.)"
+    else:
+        step = next((j for j in sorted(jobs, key=lambda j: j["id"]) if j["status"] not in ("success", "skipped", "manual")), None)
+        status = ("STATUS: BUILDING" + (f" ({step['name']} {step['status']})" if step else "") + ". A deck build "
+                  "takes about 3-5 minutes; the report and pictures come once the pdf job is done.")
+    out = [status, f"Pipeline #{pl['id']} on {ref} ({head[:8]}): {pl['status']}",
            "Jobs: " + ", ".join(f"{j['name']} {j['status']}" for j in sorted(jobs, key=lambda j: j["id"]))]
-    if pl["status"] in ("created", "pending", "running", "waiting_for_resource", "preparing"):
-        out.append("Still running; check again in a minute or two.")
     for j in jobs:
         if j["status"] == "failed" and j["name"] != "layout-check":
             st, log = _raw(r, f"/jobs/{j['id']}/trace", 256 * 1024)
             tail = log.decode("utf-8", "replace").replace("\r", "").splitlines()[-40:]
             tail = [re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", l)[-300:] for l in tail]
             out += [f"--- last lines of failed job {j['name']} ---"] + tail
-    pdf = _pick_job(jobs, "pdf")
     images, pages = [], {}
     if pdf and pdf["status"] == "success":
         st, rep = _raw(r, f"/jobs/{pdf['id']}/artifacts/check/report.txt", 256 * 1024)
@@ -456,8 +496,6 @@ def t_deck_check(a):
                     out.append(f"({deck} page {n}: no thumbnail, HTTP {st})")
         elif want:
             out.append(f"(no page count for the {deck} deck in the report)")
-    elif pdf:
-        out.append(f"The pdf job is {pdf['status']}, so there is no layout report or thumbnails yet.")
     if ref == (gl(r, "GET", "")[1] or {}).get("default_branch") and pl["status"] == "success":
         st, pg = gl(r, "GET", "/pages")
         if st == 200 and pg.get("url"):
