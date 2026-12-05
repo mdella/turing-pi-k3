@@ -49,6 +49,9 @@ kubectl -n hermes exec deploy/hermes -c gateway -- hermes profile create NAME --
 - `kubectl apply -f NAME/NAME.yaml`; check the bridge `/v1/models`.
 - **The first Open WebUI login becomes admin: the owner signs in first.** Then copy Luna's settings rows
   (`openai.api_configs`, `direct.*`, `evaluation.arena.*`, `user.permissions`) into the new `webui.db` and restart.
+- **Background tasks:** also copy the LiteLLM task connection (`openai.api_base_urls`, `openai.api_keys`,
+  `openai.api_configs` entry with prefix `tasks`), `task.model.external = tasks.claude-haiku-5-5` and the hidden model
+  row, or titles and follow-ups go through Hermes into Honcho (see `cheshire/README.md`, 2026-12-05).
 
 ## 5. Cloudflare (in this order, so the host is never public without Access)
 IdP "Zitadel (NAME)" (oidc, PKCE, claims `urn:zitadel:iam:org:project:roles`) → Access app (self-hosted, 168h, that IdP

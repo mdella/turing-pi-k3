@@ -8,6 +8,8 @@ type: Opaque
 stringData:
   # Change this before applying — used as the Bearer token for API access
   LITELLM_MASTER_KEY: "<CHANGE_ME: sk- + openssl rand -hex 12>"
+  # ANTHROPIC_API_KEY (sk-ant-api03-…, a Console API key just for LiteLLM, with a spend limit) is added by
+  # ai-services/set-litellm-anthropic-key.sh. Don't re-apply this Secret over the live one: it would reset both keys.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -41,6 +43,14 @@ data:
           model: ollama/deepseek-coder-1.3b
           api_base: http://rkllama.ai-services.svc.cluster.local:8080
           timeout: 300
+
+      # Claude Haiku for Open WebUI's background tasks (titles, tags, follow-ups, search queries) in Cheshire,
+      # Luna and Baltar, so they don't go through Hermes and end up in Honcho memory (2026-12-05).
+      - model_name: claude-haiku-5-5
+        litellm_params:
+          model: anthropic/claude-haiku-5-5
+          api_key: os.environ/ANTHROPIC_API_KEY
+          max_tokens: 1024
 
     litellm_settings:
       drop_params: true
@@ -78,7 +88,8 @@ spec:
                       - k3-node4
       containers:
         - name: litellm
-          image: ghcr.io/berriai/litellm:main-latest
+          # main-latest as of 2026-10-30, pinned 2026-12-05 so a reschedule can't pull a newer build
+          image: ghcr.io/berriai/litellm:main-latest@sha256:7c311546c25e7bb6e8cafede9fcd3d0d622ac636b5c9418befaa32e85dfb0186
           args:
             - --config
             - /app/config.yaml
@@ -93,6 +104,12 @@ spec:
                 secretKeyRef:
                   name: litellm-secret
                   key: LITELLM_MASTER_KEY
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secret
+                  key: ANTHROPIC_API_KEY
+                  optional: true
           resources:
             requests:
               memory: "512Mi"
