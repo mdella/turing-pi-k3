@@ -147,7 +147,7 @@ Rebuilt unattended from node1 over the BMC; runbook for any future node rebuild:
 
 ## External Inference (off-cluster)
 
-**the Mac Studio** — external Ollama host, complements the in-cluster Ollama on k3-node4. Beefier box for large models.
+**Mac Studio** (not the owner's; hostname `<mac-studio-host>` below, the real name is in the owner's private notes) — external Ollama host, complements the in-cluster Ollama on k3-node4. Beefier box for large models.
 
 | Detail | Value |
 |---|---|

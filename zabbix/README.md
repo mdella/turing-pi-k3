@@ -89,7 +89,7 @@ tail -f ~/Library/Logs/netbird-zabbix.log        # one line per minute: mgmt=1 s
 Plist changes need `bootout` + `bootstrap`; `launchctl kickstart -k` keeps the old definition.
 
 ## Other NetBird checks on this Zabbix (not from this folder)
-The Mac Studio's own host (`mac-studio`, jax's `zabbix_agentd`, LaunchAgent `gui/502/com.zabbix.agentd`) has
+The Mac Studio's own host (jax's `zabbix_agentd`, LaunchAgent `gui/502/com.zabbix.agentd`) has
 UserParameters in `/opt/homebrew/etc/zabbix/zabbix_agentd.conf.d/`:
 - `mac.netbird.peer_status[<peer fqdn>]` (`netbird.conf` → `scripts/netbird_peer_status.sh`), used by the trigger
   "Netbird: k3-node1 not connected (Ollama unreachable from k3s cluster)";

@@ -31,7 +31,7 @@ now has two routers until Phase 4. NetBird config saved before the change (node1
    | k3-kube-control Access | Users → .100 | all ports |
    | Users to Servers | Users → SV/SR/DO/Soledad/AWS peers | all ports |
    | SR to SV Servers | SR+DO+Soledad+SV+AWS ↔ same (bidirectional) | all ports. A compromised droplet or Pi reaches every k3s node. |
-   | AI Users to SM Servers | AI Users (incl. non-owner laptops) → Mac Studio + the MBP | all ports |
+   | AI Users to SM Servers | AI Users (incl. non-owner laptops) → Mac Studio + a non-owner MacBook Pro | all ports |
    | AI users to SR Servers | AI Users → rpi-sr-101 | all ports |
    | k3s access to AI servers | SV → SM | all ports |
    | Access to AI servers | SR ↔ SM | all ports |
@@ -88,7 +88,7 @@ Not published: .204 (Ghost direct; use ingress), .205 django and .206 echo demo 
 |---|---|
 | Admins → SV Servers | tcp 22, 8800, 8801 (Honcho relay) |
 | SV Servers → SM Servers | tcp 11434 (Ollama), 8080 (llama-server), ComfyUI port |
-| AI Users → SM Servers | tcp 11434, 8080 only. Remove the MBP from SM Servers unless it serves models. |
+| AI Users → SM Servers | tcp 11434, 8080 only. Remove that MacBook Pro from SM Servers unless it serves models. |
 | AI Users → SR Servers | specific ports after discovery, else remove |
 | SR/DO/Soledad/AWS ↔ SV | replace "all, bidirectional" with the flows found in discovery (Ziti controller is the DO droplet; Ziti routers dial out to it, so possibly nothing) |
 | Zabbix | keep; split into SM→agents 10050 and agents→SM 10051 (unidirectional) |
@@ -162,7 +162,7 @@ Not published: .204 (Ghost direct; use ingress), .205 django and .206 echo demo 
 
 1. OK to make OPNsense the only NetBird router, with no router failover? (Alternative: a small Linux box.)
 2. Who keeps access:
-   - non-owner devices in `AI Users`: a guest MacBook, an ASUS Windows laptop, the MBP
+   - non-owner devices in `AI Users`: a guest MacBook, an ASUS Windows laptop, a second non-owner MacBook Pro
    - the server groups' all-port bidirectional access to the k3s nodes
 3. Which cluster services to publish (the resource table above). ProxySQL off by default? Delete the demo services
    .205/.206?

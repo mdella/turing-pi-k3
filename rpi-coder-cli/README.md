@@ -25,7 +25,7 @@ same for k3-node1 and whose test plan is reused here.
   sandboxed user `goose`. See [06](06-agent-service.md).
 
 ## Log
-- 2026-09-23: Pi reachable over netbird; SSH key for `mdella@mac-studio` installed. From the Pi:
+- 2026-09-23: Pi reachable over netbird; SSH key for `mdella@` on the Mac Studio installed. From the Pi:
   llama-server `/health` 200 (0.08 s), Ollama 0.34.3, ComfyUI 200. Tool-call request returned a correct
   `tool_calls` in ~3 s.
 - 2026-09-23: Installed uv + Claude Code (native installer, `~/.local/bin`). Claude Code drives llama-server
