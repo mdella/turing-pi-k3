@@ -1,6 +1,6 @@
 # Runbook: a new standalone Hermes agent (Luna pattern)
 
-Worked example: [Baltar](../baltar/README.md) (2026-12-03/04). Replace `NAME` (lowercase, the profile name and
+Worked example: Baltar (2026-12-03/04; its folder is `agents/baltar/` in the private repo `geekstyle/platform/hermes-config`). Replace `NAME` (lowercase, the profile name and
 `NAME.geekstyle.net`), `PERSON` (main user's Google address) and `USER` (their GitLab username).
 
 Decisions to get from the owner first: name, who uses it (person + owner?), which extras (sandbox, cron, own GitLab
@@ -41,7 +41,7 @@ kubectl -n hermes exec deploy/hermes -c gateway -- hermes profile create NAME --
 - Deliver tokens by piping the runner's output straight into the `.env` and Secrets; never print them.
 
 ## 4. Front end
-- Copy `luna/luna.yaml` and `luna/publish/` to `NAME/` and rename (note `sed` with `*` skips `.gitlab-ci.yml`).
+- In hermes-config, copy `agents/luna/luna.yaml` and `agents/luna/publish/` to `agents/NAME/` and rename (note `sed` with `*` skips `.gitlab-ci.yml`).
 - Add the `NAME-webui` pods to the `hermes-gateway` NetworkPolicy (`hermes/k8s/network.yaml`).
 - Zitadel project `NAME` (role check + project check on), role `user`, apps "NAME (Open WebUI)" (code, basic,
   redirect `https://NAME.geekstyle.net/oauth/oidc/callback`) and "Cloudflare Access (NAME)" (code, POST, redirect
@@ -51,7 +51,7 @@ kubectl -n hermes exec deploy/hermes -c gateway -- hermes profile create NAME --
   (`openai.api_configs`, `direct.*`, `evaluation.arena.*`, `user.permissions`) into the new `webui.db` and restart.
 - **Background tasks:** also copy the LiteLLM task connection (`openai.api_base_urls`, `openai.api_keys`,
   `openai.api_configs` entry with prefix `tasks`), `task.model.external = tasks.claude-haiku-5-5` and the hidden model
-  row, or titles and follow-ups go through Hermes into Honcho (see `cheshire/README.md`, 2026-12-05).
+  row, or titles and follow-ups go through Hermes into Honcho (see `agents/cheshire/README.md` in hermes-config, 2026-12-05).
 
 ## 5. Cloudflare (in this order, so the host is never public without Access)
 IdP "Zitadel (NAME)" (oidc, PKCE, claims `urn:zitadel:iam:org:project:roles`) → Access app (self-hosted, 168h, that IdP
@@ -59,7 +59,7 @@ only, auto-redirect, allow policy with the emails) → tunnel rule before the 40
 `<tunnel-id>.cfargotunnel.com`. Check: `https://NAME.geekstyle.net/` → 302 to cloudflareaccess.com.
 
 ## 6. Optional: presentations (deck-harness)
-Worked example: Baltar for PERSON (2026-12-04). Works without a sandbox: GitLab CI builds the decks.
+Worked example: Baltar (2026-12-04). Works without a sandbox: GitLab CI builds the decks.
 1. **Access (owner OK):** `USER` and `NAME-bot` Reporter on `deck-harness` (project 11) and `deck-template` (12),
    project-level only (the rest of `members/cheshire/presentations` stays private). Add `geekstyle/members/USER` to
    deck-harness's CI/CD job token **groups** allowlist (`POST /projects/11/job_token_scope/groups_allowlist`), or its
@@ -70,9 +70,9 @@ Worked example: Baltar for PERSON (2026-12-04). Works without a sandbox: GitLab 
    keeps the template) and `repo_deck_check` (pipeline state, layout report, failed-job log tail, up to 8 slide
    thumbnails as images). The MCP server restarts only with the gateway (ledger check first).
 3. **Skill:** the reference copy is in deck-harness `docs/agent-skill/SKILL.md` (placeholders `<PERSON>`, `<GROUP>`;
-   Baltar's live copy: [`../baltar/skills/lecture-decks/SKILL.md`](../baltar/skills/lecture-decks/SKILL.md)). Put it in
-   `profiles/NAME/skills/productivity/lecture-decks/SKILL.md` with the names filled in. Example deck for the person:
-   `geekstyle/members/USER/presentations/test-deck` (kept on purpose).
+   Baltar's live copy: `agents/baltar/skills/lecture-decks/SKILL.md` in hermes-config). Put it in
+   `profiles/NAME/skills/productivity/lecture-decks/SKILL.md` with the names filled in. Baltar's person has an example deck,
+   `presentations/test-deck` in their group (kept on purpose).
 4. **Theme:** new decks are `theme: stock` (harness v2.0.0+). `geekstyle` is the owner's look; only on request.
 5. **Publishing:** merging a deck to `main` publishes the site and PDFs publicly (Pages access control is off
    instance-wide). The skill has the agent draft on a branch and the person merge an MR.
@@ -80,21 +80,21 @@ Worked example: Baltar for PERSON (2026-12-04). Works without a sandbox: GitLab 
    and slide images.
 
 ## 7. Optional: Obsidian vault without a sandbox
-Worked example: `geekstyle/members/USER/vault` (2026-12-04). Cheshire's and Luna's vaults are mounted in their
+Worked example: Baltar (2026-12-04). Cheshire's and Luna's vaults are mounted in their
 sandboxes (`vault-sync` sidecar); an agent without a sandbox uses the repo tools on the repo directly instead.
 1. Create the private repo `geekstyle/members/USER/vault` as `NAME-bot` (no new access needed: the bot is already
-   Maintainer of the group). Seed it with [`../baltar/vault/README.md`](../baltar/vault/README.md) (the person's
+   Maintainer of the group). Seed it with `agents/baltar/vault/README.md` from hermes-config (the person's
    phone setup), a `.gitignore` (`.obsidian/workspace*.json`, `.obsidian/plugins/obsidian-git/data.json`,
    `.trash/`) and a `NAME/` folder for the agent's own notes.
 2. **No Git LFS** in this vault: the phone Git clients (Obsidian Git plugin on mobile = isomorphic-git, GitSync)
    don't support it. The README asks for JPG/PNG and small files.
 3. Add a "notes vault" section to `SOUL.md`: private to the person, the agent writes in its own folder, other notes
-   only on request (see [`../baltar/SOUL.md`](../baltar/SOUL.md)).
+   only on request (see `agents/baltar/SOUL.md` in hermes-config).
 4. The person makes their own PAT (`read_repository` + `write_repository`); never in chat. Checked 2026-12-04:
    phone-style clients reach scm's git-over-HTTPS through Cloudflare (401 = asks for login, no 1010 block).
 
 ## 8. Optional: bring the person's Mickey (Signal) history along
-Worked example: PERSON → Baltar (2026-12-04, PERSON agreed; Mickey's copy kept). Only the person's **1:1 DM** with
+Worked example: Baltar (2026-12-04, with the person's agreement; Mickey's copy kept). Only the person's **1:1 DM** with
 Mickey: group chats mix other people's messages, so they never move. Get the person's consent first. The operator
 doesn't read the chat: the scripts print counts and a secret scan only.
 1. Export (read-only on Mickey's `state.db`):

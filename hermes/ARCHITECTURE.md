@@ -18,7 +18,7 @@ Detailed runbooks and incident notes stay in [`README.md`](README.md); this is t
 | **Render service** `hermes-render` | [`k8s/render.yaml`](k8s/render.yaml) | Headless Chromium behind a small HTTP API for Mermaid/Markdown/HTML → SVG/PNG/PDF (`render_docs`). No egress. |
 | **Mac Studio relay** | `k8s/hermes.yaml` | socat on node1/node3 → the Mac Studio's local models over netbird (`mac-studio.hermes.svc:11434`). |
 | **Timers** (CronJobs) | [`k8s/timers.yaml`](k8s/timers.yaml) | Signal allowlist sync (10 min), DM cost alert (hourly), nightly signal-cli backup (encrypted). |
-| **Front ends** (other namespaces) | [`../luna/`](../luna/README.md), [`../cheshire/`](../cheshire/README.md) | Open WebUI per person (`luna.`, `cheshire.geekstyle.net`), each with an nginx **bridge** sidecar to the gateway API. |
+| **Front ends** (other namespaces) | `agents/{luna,cheshire,baltar}/` in the private repo `geekstyle/platform/hermes-config` | Open WebUI per person (`luna.`, `cheshire.geekstyle.net`), each with an nginx **bridge** sidecar to the gateway API. |
 | **Memory** (other namespace) | [`../honcho/`](../honcho/README.md) | Honcho 3.4.1: per-person long-term memory. Hermes talks to it through the bundled Honcho plugin. |
 
 Image: `registry.geekstyle.net/geekstyle/platform/hermes-image:<version>-<date>-<sha>`, built by GitLab CI from
@@ -53,7 +53,7 @@ is admin-CLI only.
 |---|---|---|---|---|
 | default (**Mickey**) | Signal groups + paired DMs | Signal; admin CLI | Signal: web, browser (since 10-23, persona guardrails), vision, voice, memory, skills, todo, clarify — no terminal/files/code/cron/GitLab | none (CLI uses the gateway) |
 | **Cheshire** | the owner, 1:1 | cheshire.geekstyle.net | terminal, files, code, browser, image gen, cron, GitLab (cheshire-bot), S3, render, repos, Excalidraw | `sbx-cheshire` |
-| **Luna** | PERSON (+ owner) | luna.geekstyle.net | as Cheshire but GitLab via luna-bot only, no session_search, plus luna-publish; never owner credentials | `sbx-luna` |
+| **Luna** | one person (+ owner) | luna.geekstyle.net | as Cheshire but GitLab via luna-bot only, no session_search, plus luna-publish; never owner credentials | `sbx-luna` |
 
 ## 4. Network rules ([`k8s/network.yaml`](k8s/network.yaml) + per-component files)
 
@@ -110,7 +110,7 @@ All in **`geekstyle/platform/hermes-image`** unless noted.
 | Render image, signal-cli image | image `render/`, `signal-cli/` | As above; both now remove the eMudhra-compromised root (`ca-distrust.sh`, CVE-2026-111943). |
 | agent-browser 0.26.0 | PVC `~/.hermes/tools` (installed via Hermes's package manager, sha256 from its lockfile) | Browser client; not yet baked into the image. |
 | Personas (`SOUL.md`), skills (e.g. `sorcerer-mickey`, Excalidraw), MCP config | PVC, per profile | Behaviour; Mickey's SOUL.md includes the browsing guardrails. |
-| Open WebUI bridges | [`../luna/luna.yaml`](../luna/luna.yaml), [`../cheshire/cheshire.yaml`](../cheshire/cheshire.yaml) | Key injection + per-user session mapping. |
+| Open WebUI bridges | `agents/<name>/<name>.yaml` (private repo `hermes-config`) | Key injection + per-user session mapping. |
 
 ## 7. Decisions and requirements (and why)
 
@@ -147,7 +147,8 @@ All in **`geekstyle/platform/hermes-image`** unless noted.
 
 - GitLab **`geekstyle/platform/hermes-image`** — images (gateway, sandbox, render, signal-cli), patches, local MCP, timers.
 - GitHub **`turing-pi-k3`** — `hermes/k8s/*.yaml` (everything deployed), `hermes/README.md` (runbooks, incidents,
-  upgrade logs), `hermes/shared-browser.md`, `hermes/image/` (mirror of hermes-image), `luna/`, `cheshire/`, `honcho/`.
-- GitLab **`geekstyle/members/cheshire/vault`**, **`geekstyle/members/USER/vault`** — the Obsidian vaults.
+  upgrade logs), `hermes/shared-browser.md`, `hermes/image/` (mirror of hermes-image), `honcho/`.
+- GitLab **`geekstyle/platform/hermes-config`** (private) — profile files and the front ends `agents/{cheshire,luna,baltar}/`.
+- GitLab: each person's private **`geekstyle/members/<user>/vault`** — the Obsidian vaults.
 - Upstream: `nousresearch/hermes-agent` (image) / `NousResearch/hermes-agent` (source); Honcho plugin
   `plastic-labs/honcho` (`hermes-plugin-honcho/`).

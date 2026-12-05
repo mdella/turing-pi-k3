@@ -402,7 +402,7 @@ def t_create_deck(a):
     yml = re.sub(r"(?m)^title:.*$", lambda _: "title: " + json.dumps(title, ensure_ascii=False), base_yml, count=1)
     _commit(r, "deck.yml: title", [{"action": "update", "file_path": "deck.yml", "content": yml}], "draft", "main")
     return (f"{created} It is a copy of the deck template (theme {theme}). Work on branch 'draft' (title already set "
-            f"there); main holds only the template until PERSON merges a merge request. Check builds with "
+            f"there); main holds only the template until the person merges a merge request. Check builds with "
             f"repo_deck_check (branch draft). Write slides in slides/slides.md.")
 
 

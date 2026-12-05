@@ -168,7 +168,7 @@ spec:
           image: registry.geekstyle.net/geekstyle/platform/hermes-image/sandbox:20261021-21901bca
           command: [sh, /etc/vault-sync-script/vault-sync.sh]
           env:
-            - { name: VAULT_URL, value: "http://gitlab.gitlab.svc.cluster.local/geekstyle/members/USER/vault.git" }
+            - { name: VAULT_URL, valueFrom: { configMapKeyRef: { name: vault-repos, key: luna } } }   # hermes-config agents/luna/vault-repo.yaml
             - { name: VAULT_AUTHOR, value: "Luna (vault sync)" }
             - { name: VAULT_EMAIL, value: "luna-vault-sync@noreply.scm.geekstyle.net" }
           resources:

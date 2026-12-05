@@ -78,7 +78,7 @@ kubectl -n cloudflared logs deploy/cloudflared | grep "Registered tunnel connect
 | `hermes.geekstyle.net` | `http://hermes-dashboard.hermes.svc.cluster.local:9119` (ns hermes; NetworkPolicy: cloudflared only; was node1:9119 until 2026-10-11) | Access (Zitadel, owner) + dashboard OIDC via Zitadel (SSO only) |
 | `blog.geekstyle.net` | ingress-nginx → ghost | public; `/ghost` admin behind Access (Zitadel), `/ghost/api/content` bypass |
 | `luna.geekstyle.net` | ingress-nginx → luna-webui (Open WebUI → Hermes profile luna) | Access (Zitadel, allowed emails) + Open WebUI SSO (Zitadel project `luna`) |
-| `baltar.geekstyle.net` | ingress-nginx → baltar-webui (Open WebUI → Hermes profile baltar, PERSON's assistant) | Access (IdP "Zitadel (baltar)", allowed emails) + Open WebUI SSO (Zitadel project `baltar`) |
+| `baltar.geekstyle.net` | ingress-nginx → baltar-webui (Open WebUI → Hermes profile baltar) | Access (IdP "Zitadel (baltar)", allowed emails) + Open WebUI SSO (Zitadel project `baltar`) |
 | `cheshire.geekstyle.net` | ingress-nginx → cheshire-webui (Open WebUI → Hermes profile cheshire, owner's 1:1 assistant) | Access (Zitadel, owner only) + Open WebUI SSO (Zitadel project `cheshire`) |
 | `pages.geekstyle.net` | ingress-nginx → GitLab Pages (namespace in path) | **public**; rate-limited (shared rule with scm: 400 req/10 s per IP, static assets excluded) |
 | `paperclip.geekstyle.net` | ingress-nginx → paperclip:3110 | Access (Zitadel, owner) + Paperclip login (sign-up off) |

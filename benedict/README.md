@@ -1,7 +1,7 @@
 # Benedict Wong — GitLab manager inbox
 
 Benedict Wong is the GitLab-manager persona of Claude Code on k3-node1 (GitLab account `benedict-bot`; see
-`../cheshire/README.md` for the account and the From:/To: label convention, ai-infra issue #1 for the protocol).
+`agents/cheshire/README.md` in the private repo `geekstyle/platform/hermes-config` for the account and the From:/To: label convention, ai-infra issue #1 for the protocol).
 
 `inbox.py` is a **read-only** check of Benedict's GitLab inbox: pending to-dos, open items labelled `To: Benedict Wong`,
 and issues/MRs benedict-bot authored, is assigned/reviewing, or commented on (open, or closed/merged < 3 days). It prints

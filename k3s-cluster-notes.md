@@ -32,7 +32,7 @@ _Last updated: 2026-11-01_
 | External Secrets Operator 2.11.0 | external-secrets | — |
 | Hermes Agent (Mickey/Cheshire/Luna gateway, signal-cli, sandboxes, render) | hermes | ClusterIP; dashboard https://hermes.geekstyle.net |
 | Luna (Open WebUI → Hermes) | luna | https://luna.geekstyle.net |
-| Baltar (Open WebUI → Hermes, PERSON's assistant, 2026-12-04) | baltar | https://baltar.geekstyle.net |
+| Baltar (Open WebUI → Hermes, 2026-12-04) | baltar | https://baltar.geekstyle.net |
 | Cheshire (Open WebUI → Hermes) | cheshire | https://cheshire.geekstyle.net |
 | Coder | coder | https://coder.geekstyle.net |
 | Paperclip | paperclip | https://paperclip.geekstyle.net |

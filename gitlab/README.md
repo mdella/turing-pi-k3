@@ -315,9 +315,9 @@ first-boot reconfigure run when all internal services start simultaneously.
 - **Adding a person** without waiting for admin approval (`omniauth_block_auto_created_users`): create the user in
   `gitlab-rails runner` with a random password, `skip_confirmation`, and an identity
   `provider: "openid_connect", extern_uid: "<their Zitadel user id>"` — their first "Sign in with geekstyle" lands in
-  that account. Done for the second user (`USER`, 2026-10-08).
+  that account. Done for the second user (2026-10-08).
 - **`luna-bot`**: plain user for the Luna assistant's GitLab MCP access (PAT scope `mcp`); grant it project/group
-  membership deliberately. See `../luna/README.md`.
+  membership deliberately. See `agents/luna/README.md` (private repo `hermes-config`).
 
 ## Rate limits (2026-10-08)
 
@@ -349,7 +349,7 @@ because `<ns>.pages.geekstyle.net` is a 2-level wildcard that Cloudflare's free 
 listens on :80 in the same pod (`pages_nginx['listen_https'] = false`, real IP from CF-Connecting-IP); the gitlab Ingress
 has a second host `pages.geekstyle.net`; tunnel rule + proxied CNAME; the Cloudflare rate-limit rule covers it too.
 A project publishes with a CI job named `pages` that leaves its site in `public/` (runner = the arm64 k8s runner).
-First user: `luna/docs` (see `../luna/README.md`).
+First user: `luna/docs` (see `agents/luna/README.md` (private repo `hermes-config`)).
 
 ## Group layout (2026-10-08)
 
@@ -361,12 +361,12 @@ geekstyle/               public   umbrella (owner)
 ├── projects/            public   things meant to be shared
 └── members/             public parent, personal subgroups PRIVATE
     ├── cheshire/        private  owner (Cheshire's workspace)
-    └── USER/   private  PERSON + luna-bot (Luna's workspace)
+    └── <user>/          private  each person + their agent's bot (e.g. Luna's)
 luna/docs                public   Luna's Pages site — kept top-level for the short URL pages.geekstyle.net/luna/docs/
 ```
 The old top-level `homelab` group (empty) was deleted; `geekstyle-deletion_scheduled-6` is already pending deletion.
 Assistant identities: Mickey none; Cheshire = `cheshire-bot` (Maintainer members/cheshire, Developer platform + projects); Luna =
-`luna-bot` (member of `members/USER` only, plus the luna/docs project token held by `luna-publish`).
+`luna-bot` (member of its person's `members/<user>` group only, plus the luna/docs project token held by `luna-publish`).
 
 `geekstyle` group defaults (2026-10-08): default-branch protection = only Maintainers push/merge, no force-push,
 developers can't do the initial push; project creation = Maintainers+; subgroup creation = Owners; access requests

@@ -79,7 +79,7 @@ To give someone access: Zitadel console → Projects → homelab → Authorizati
 with a role.
 
 Second project **`luna`** (2026-10-07, role `user`, same checks) for the Luna chat front end only — granting someone
-`luna` gives them nothing in `homelab`. See `../luna/README.md`.
+`luna` gives them nothing in `homelab`. See `agents/luna/README.md` in the private repo `geekstyle/platform/hermes-config`.
 
 Third project **`scm`** (2026-10-08, role `user`, same checks) holds only the **GitLab** app. GitLab moved out of
 `homelab` so a GitLab user (e.g. a family member) isn't also issued tokens for the Hermes dashboard / Grafana — Hermes'

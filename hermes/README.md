@@ -30,7 +30,7 @@ the frozen pre-cutover copy kept for `k8s/rollback.sh`. **Do not run `hermes` on
 | Tool sandboxes | `sbx-cheshire`, `sbx-luna` (SSH backend, node3), see [`sandbox/ssh/`](sandbox/ssh/) |
 | Render | `hermes-render` Service `:8080` (node3) for `render_docs` |
 | Mac Studio | `mac-studio-relay` → Service `mac-studio.hermes.svc:11434` (node1/node3) |
-| Timers | CronJobs `hermes-allowlist-sync` (10 min), `hermes-dm-cost-alert` (hourly), `signal-cli-backup` (03:10 UTC); [`k8s/timers.yaml`](k8s/timers.yaml). `cheshire-webui-alerts` (10 min) posts Cheshire's job results into his Open WebUI chat; [`k8s/cheshire-webui-alerts.yaml`](k8s/cheshire-webui-alerts.yaml), see `../cheshire/README.md` |
+| Timers | CronJobs `hermes-allowlist-sync` (10 min), `hermes-dm-cost-alert` (hourly), `signal-cli-backup` (03:10 UTC); [`k8s/timers.yaml`](k8s/timers.yaml). `cheshire-webui-alerts` (10 min) posts Cheshire's job results into his Open WebUI chat; [`k8s/cheshire-webui-alerts.yaml`](k8s/cheshire-webui-alerts.yaml), see `agents/cheshire/README.md` in hermes-config |
 | Public | https://hermes.geekstyle.net → tunnel → Service `hermes-dashboard:9119` (Access + OIDC) |
 
 ## k3s deployment (current, since 2026-10-11)
@@ -86,8 +86,8 @@ Never scale `hermes` or `signal-cli` above 1, and never start node1's units whil
 Signal link). Rollback to node1: [`k8s/rollback.sh`](k8s/rollback.sh); anything said since the cutover lives only in
 the k3s volumes.
 
-**Obsidian vaults (2026-10-15).** One private vault repo per person: `geekstyle/members/cheshire/vault` (Marcos ↔
-Cheshire) and `geekstyle/members/USER/vault` (PERSON ↔ Luna). In each sandbox pod, a `vault-sync` sidecar
+**Obsidian vaults (2026-10-15).** One private vault repo per person, `geekstyle/members/<user>/vault`:
+Cheshire's (the owner's) and Luna's (its person's; the URL is in ConfigMap `vault-repos`, kept in hermes-config). In each sandbox pod, a `vault-sync` sidecar
 ([`k8s/vault-sync.yaml`](k8s/vault-sync.yaml)) commits the agent's edits, rebases and pushes every 60 s. A conflict puts
 the agent's version on `conflict/<UTC time>`, and `main` keeps the human's. The agent sees the work tree at
 `~/Documents/Obsidian Vault`, the built-in `obsidian` skill's default path. The git dir, the push token (project
@@ -142,7 +142,7 @@ on web chat** (`api_server`) and **Mickey on the CLI**; off on Signal (chat-only
 How isolation works: browserless starts a new Chromium with an empty temporary profile for every CDP connection and
 kills it when the connection closes (or after 15 min, `TIMEOUT`); Hermes keeps one connection per browser session
 (agent-browser `--session`). So each conversation gets its own browser: no cookies, local storage, cache or logins
-shared between Mickey, Cheshire and Luna, or between two of PERSON's chats, and nothing kept afterwards. Tested
+shared between Mickey, Cheshire and Luna, or between two chats of the same person, and nothing kept afterwards. Tested
 2026-10-20: a cookie set in session A was visible in A's later commands and absent in session B; LAN
 (192.168.4.201) and GitLab's cluster IP were refused by the NetworkPolicy; Cheshire and Luna each browsed via their API
 endpoint, and Hermes itself blocked a private-IP navigation ("URL targets a private or internal address").
@@ -381,7 +381,7 @@ the same multiplexed gateway's **OpenAI-compatible API server** (now Service `he
 was `192.168.4.101:8642`), `/p/luna/v1`, luna-only key,
 with a multi-user **Open WebUI front end at https://luna.geekstyle.net**. Chat-only tools; not on Signal; no dashboard
 (the dashboard is an owner console that can reach every profile). Full design, security checks and "adding a person":
-[`../luna/README.md`](../luna/README.md).
+`agents/luna/README.md` in the private repo `geekstyle/platform/hermes-config`.
 - Changes to Mickey's side: `~/.hermes/.env` gained `API_SERVER_*` (API server on; bound to 192.168.4.101 on node1,
   `0.0.0.0` in k3s with NetworkPolicy limiting it to the Luna/Cheshire webui pods); default
   profile's `platform_toolsets.api_server` is chat-only. Mickey's Signal setup is unchanged.
@@ -430,8 +430,9 @@ use a `providers:` entry to just add a choice.)
 | Assistant | Profile | Used by | Front end |
 |---|---|---|---|
 | Sorcerer Mickey | `default` | several people — Signal group | Signal (chat-only); CLI/dashboard = admin |
-| Cheshire | `cheshire` | owner, 1:1 | https://cheshire.geekstyle.net (`../cheshire/`) |
-| Luna | `luna` | PERSON (owner temporarily, while she settles in) | https://luna.geekstyle.net (`../luna/`) |
+| Cheshire | `cheshire` | owner, 1:1 | https://cheshire.geekstyle.net (`agents/cheshire/`, private) |
+| Luna | `luna` | one person (owner temporarily, while they settle in) | https://luna.geekstyle.net (`agents/luna/`, private) |
+| Baltar | `baltar` | one person (+ owner) | https://baltar.geekstyle.net (`agents/baltar/`, private) |
 
 The dashboard at hermes.geekstyle.net is the admin console only (Access session 12h). Each profile has its own Honcho
 workspace (hermes / cheshire / luna) with a workspace-scoped token, so their long-term memories never mix.
@@ -490,14 +491,14 @@ netbird only), `s3_delete`. Enabled in both profiles' `api_server` and `cron` to
 (`mcp_servers.s3` in each profile's config). Verified: stdio test of every tool + guards; Cheshire wrote a note to
 shared and Luna read it; Luna has no route to Cheshire's bucket.
 
-Note: Luna's own bucket is shared by everyone who uses Luna (currently PERSON and the owner) — same caveat as her memory.
+Note: Luna's own bucket is shared by everyone who uses Luna (currently its person and the owner) — same caveat as her memory.
 
 ## Model picker + repo tool (2026-10-08)
 - `gateway.platforms.api_server.direct_model_requests: true` (default profile config — the API server is shared): a bare
   `model` in an OpenAI-style request is honored. Used by cheshire.geekstyle.net's Opus/Sonnet/Haiku picker. The
   `provider::model` prefix is *not* honored on /v1/chat/completions; an explicit `provider` field is.
 - `mcp/repo_files.py`: generic stdio MCP for maintaining a fixed set of GitLab repos with project tokens (see
-  `../cheshire/README.md`).
+  `agents/cheshire/README.md` in hermes-config).
 
 ## Commits for Cheshire and Luna (2026-10-09)
 
@@ -511,10 +512,10 @@ boundary; the tool adds namespace allow-lists and never writes CI/build files.
 | | allowed namespaces | direct to main | elsewhere |
 |---|---|---|---|
 | Cheshire (`cheshire-bot`) | `geekstyle/members/cheshire/`, `geekstyle/platform/`, `geekstyle/projects/`, `cheshire/` | own space (Maintainer) | new branch → MR (Developer; `cheshire/docs` main stays protected, so publishing still only via the `pages` shortcut + "yes, publish") |
-| Luna (`luna-bot`) | `geekstyle/members/USER/` | PERSON's space (Maintainer) | — |
+| Luna (`luna-bot`) | its person's `geekstyle/members/<user>/` | that space (Maintainer) | — |
 
 Web chat only (not in cron). Verified: stdio guard tests; Cheshire committed to `cheshire/commit-test` and opened an MR
-(closed + branch deleted afterwards); Luna created a private repo in PERSON's space and committed (deleted afterwards).
+(closed + branch deleted afterwards); Luna created a private repo in its person's space and committed (deleted afterwards).
 
 **Regression caught the same day:** enabling `direct_model_requests` made the API server forward each profile's own
 virtual model name (`luna`, `cheshire`) to Anthropic as a model id → 404 for every Luna message (~45 min; only test
@@ -868,7 +869,7 @@ The account must not have been re-registered since the backup (that would invali
 
 ## Group creation and no `clarify` in Open WebUI (2026-11-04)
 
-- **`repo_create_group`** (hermes-image!9, image `0.22.5-20261104-7c9c8df9`): Cheshire and Luna can create PRIVATE subgroups inside their allowed namespaces, after confirming with the user. GitLab still needs Maintainer on the parent group, so in practice this works in their own member trees (`members/cheshire/`, `members/USER/`). `repo_create_project` now says the group doesn't exist instead of "namespace not found or not accessible". Before this, a missing group had to be created by hand in the web UI.
+- **`repo_create_group`** (hermes-image!9, image `0.22.5-20261104-7c9c8df9`): Cheshire and Luna can create PRIVATE subgroups inside their allowed namespaces, after confirming with the user. GitLab still needs Maintainer on the parent group, so in practice this works in their own member trees (`members/<user>/`). `repo_create_project` now says the group doesn't exist instead of "namespace not found or not accessible". Before this, a missing group had to be created by hand in the web UI.
 - **`clarify` removed from `platform_toolsets.api_server`** for the cheshire and luna profiles (backups `config.yaml.bak-20261104-181543-pre-noclarify`). Open WebUI talks to Hermes through `/v1/chat/completions`, which can't show a clarify prompt or send the answer back (only the Runs API `/v1/runs/{id}/clarify` can), so a clarify call blocked the chat for up to `agent.clarify_timeout` (1 h). Without it the agent asks in a normal reply. Signal keeps `clarify`.
 - The same image also carries `main`'s earlier `ca-distrust-emsign-g3` change. First smoke run failed pulling the just-pushed image; a retry passed.
 
@@ -891,7 +892,7 @@ the `<attached_files>` names are not paths (backups `SOUL.md.bak-20261104-215557
   Before this the volumes had no snapshot schedule at all. Volumes opt in with a label on the Longhorn volume (not in git):
   `kubectl -n longhorn-system label volumes.longhorn.io <pv> recurring-job.longhorn.io/hermes-daily-snapshot=enabled`.
   Snapshots sit on the same replicas, so they cover bad edits, not volume loss (see the S3 TODO in `k3s-cluster-notes.md`).
-- **Profile files in git:** the per-profile `SOUL.md` and `config.yaml` (default/Mickey, cheshire, luna) go to the
-  private scm repo `geekstyle/platform/hermes-config` (not here: Luna's file names people, Mickey's carries Signal
-  group IDs). `.env` is never committed. `sync.sh` in that repo pulls the live files from the pod and refuses to
+- **Profile files in git:** the per-profile `SOUL.md` and `config.yaml` (default/Mickey, cheshire, luna, baltar) and the front ends
+  (`agents/{cheshire,luna,baltar}/`, moved out of this repo 2026-12-05) go to the private scm repo
+  `geekstyle/platform/hermes-config` (not here: they name people, and Mickey's file carries Signal group IDs). `.env` is never committed. `sync.sh` in that repo pulls the live files from the pod and refuses to
   continue if anything secret-looking shows up.

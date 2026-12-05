@@ -37,7 +37,7 @@ Beyond the core cluster infrastructure, this repository also documents real work
 | [External Secrets](external-secrets/) | `external-secrets/` | External Secrets Operator syncing `secret/k8s/*` from OpenBao (ClusterSecretStore `openbao`) |
 | [Hermes](hermes/README.md) | `hermes/` | Hermes Agent gateway (Signal assistant + per-profile API), SSH tool sandboxes and render service, in namespace `hermes` |
 | [Honcho](honcho/README.md) | `honcho/` | Agent memory server (Honcho v3.0.12) + Hombre UI |
-| [Luna](luna/README.md) / [Cheshire](cheshire/README.md) / [Baltar](baltar/README.md) | `luna/`, `cheshire/`, `baltar/` | Open WebUI front ends for Hermes profiles at `luna.` / `cheshire.` / `baltar.geekstyle.net` (new one: [runbook](runbooks/new-agent.md)) |
+| Luna / Cheshire / Baltar | `agents/` in the private repo `geekstyle/platform/hermes-config` | Open WebUI front ends for Hermes profiles at `luna.` / `cheshire.` / `baltar.geekstyle.net`. Their folders name the people who use them, so they live in the private repo (new one: [runbook](runbooks/new-agent.md)) |
 | [Coder](coder/README.md) | `coder/` | Per-user Claude Code workspaces at `coder.geekstyle.net` (Zitadel login) |
 | [NetBird](netbird/README.md) | `netbird/` | Remote access to the cluster LAN over self-hosted NetBird |
 | [SolarEdge inverter](solaredge/README.md) | `solaredge/` | SE7600A-US on the home LAN read locally over Modbus TCP (SunSpec, port 502); no installer account or cloud site needed |

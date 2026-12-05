@@ -1,5 +1,5 @@
 # Obsidian vaults for Cheshire and Luna (2026-10-15). Each person's vault is a private GitLab repo
-# (geekstyle/members/cheshire/vault = Marcos, geekstyle/members/USER/vault = PERSON). A `vault-sync` sidecar in
+# (geekstyle/members/<user>/vault; Luna's URL comes from ConfigMap vault-repos, kept in the private hermes-config repo). A `vault-sync` sidecar in
 # the profile's sandbox pod keeps it in sync; the agent sees only the work tree, at Obsidian's default path
 # "~/Documents/Obsidian Vault", which Hermes's built-in `obsidian` skill uses when OBSIDIAN_VAULT_PATH is unset.
 #   - git dir (/git, PVC subPath vault-git) and the push token (Secret sbx-<profile>-vault, a project access token,
