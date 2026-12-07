@@ -39,9 +39,10 @@ runs the migrations as a pre-upgrade hook.
 
 ### v4.20.6 → v4.20.8 (2026-12-07)
 
-Six security advisories fixed in 4.20.8 (2026-12-01), two of them critical (privilege escalation through project
-memberships and user grants written outside the caller's organization) and three account takeovers (password reset
-code returned to the user, IdP flows to an untrusted host, one user ID in two organizations). 4.20.7 is bug fixes only.
+Six security advisories fixed in 4.20.8 (2026-12-01): two critical privilege escalations (project creation leading
+to instance and system administrator; a user created with the ID of a user in another organization), two account
+takeovers (password reset code returned without `user.write`; the host header in Login V2's IdP flow), user grants
+changed in other organizations, and user attributes disclosed through SAML attribute queries. 4.20.7 is bug fixes only.
 Behaviour changes checked against this setup:
 
 - `RequestPasswordReset` with `return_code` needs `user.write`: we use the chart's Login V2 with its login client and
