@@ -6,8 +6,10 @@ metadata:
   namespace: ai-services
 type: Opaque
 stringData:
-  # Change this before applying — used as the Bearer token for API access
-  LITELLM_MASTER_KEY: "<CHANGE_ME: sk- + openssl rand -hex 12>"
+  # Change this before applying — used as the Bearer token for API access. Rotated 2026-12-07 (it was still the
+  # template value). Clients to update on rotation: the chat Open WebUI (env from this Secret) and the LiteLLM
+  # connection in the Cheshire, Luna, Baltar and chat Open WebUIs (`openai.api_keys` in each webui.db, then restart).
+  LITELLM_MASTER_KEY: "<CHANGE_ME: sk- + openssl rand -hex 24>"
   # ANTHROPIC_API_KEY (sk-ant-api03-…, a Console API key just for LiteLLM, with a spend limit) is added by
   # ai-services/set-litellm-anthropic-key.sh. Don't re-apply this Secret over the live one: it would reset both keys.
 ---
