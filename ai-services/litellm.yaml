@@ -88,8 +88,10 @@ spec:
                       - k3-node4
       containers:
         - name: litellm
-          # main-latest as of 2026-10-30, pinned 2026-12-05 so a reschedule can't pull a newer build
-          image: ghcr.io/berriai/litellm:main-latest@sha256:7c311546c25e7bb6e8cafede9fcd3d0d622ac636b5c9418befaa32e85dfb0186
+          # Pinned to a numbered release (2026-12-07). main-latest had stopped moving at 1.82.6 (March 2026), which
+          # had 30 published advisories; 1.112.2 fixes all of them. The LTS line (1.108.x, tag `lts`) is the calmer
+          # alternative. Previous: main-latest@sha256:7c311546c25e7bb6e8cafede9fcd3d0d622ac636b5c9418befaa32e85dfb0186
+          image: ghcr.io/berriai/litellm:v1.112.2@sha256:3c608333c550304e7fbfa2bcfc0cb9d6a901bba99d9b797d0ea1e3dcb268ed6f
           args:
             - --config
             - /app/config.yaml

@@ -6,7 +6,7 @@ GitHub… can be added later without touching any app).
 
 | Detail | Value |
 |---|---|
-| Chart | `zitadel/zitadel` 10.4.0, images pinned to Zitadel **v4.20.6** + login UI v2 (see Upgrades) |
+| Chart | `zitadel/zitadel` 10.4.0, images pinned to Zitadel **v4.20.8** + login UI v2 (see Upgrades) |
 | Namespace | `zitadel` |
 | Database | own Postgres 17 StatefulSet `zitadel-db` (Longhorn 10 Gi), DSN in Secret `zitadel-db` |
 | Masterkey | Secret `zitadel-masterkey` (32 chars) — **also needed to restore a backup**; keep an offline copy |
@@ -36,6 +36,29 @@ The chart lags the app (10.4.0 and 10.5.0 both ship v4.19.2), so `image.tag` and
 backup (`kubectl -n zitadel create job --from=cronjob/zitadel-db-backup zitadel-db-backup-pre-<ver>`), compare
 `helm -n zitadel get values zitadel` with the file, then the install command above with `--wait`. The setup job
 runs the migrations as a pre-upgrade hook.
+
+### v4.20.6 → v4.20.8 (2026-12-07)
+
+Six security advisories fixed in 4.20.8 (2026-12-01), two of them critical (privilege escalation through project
+memberships and user grants written outside the caller's organization) and three account takeovers (password reset
+code returned to the user, IdP flows to an untrusted host, one user ID in two organizations). 4.20.7 is bug fixes only.
+Behaviour changes checked against this setup:
+
+- `RequestPasswordReset` with `return_code` needs `user.write`: we use the chart's Login V2 with its login client and
+  Google sign-in, so not affected
+- SAML attribute queries are no longer answered: no SAML apps here
+- **before an external IdP flow starts, the API checks `x-zitadel-public-host` against the instance's domains.** The
+  chart's login `.env` sets `CUSTOM_REQUEST_HEADERS` with that header on top of the one the login sends itself, so the
+  API saw it twice and ignored it (the `invalid host in header` warning below). `login.env` now overrides
+  `CUSTOM_REQUEST_HEADERS` with `Host:` only (the process environment wins over `.env`). The login still sends the
+  header twice on one call (security settings), so that warning remains, but less often.
+
+Backup `zitadel-2026-12-07T142320Z.dump` first; the upgrade took about 1 minute. Checked after: `/debug/healthz` 200,
+discovery document, an OIDC authorize request for Luna's Open WebUI reaching `/ui/v2/login/loginname` with Google
+offered, the `iam-admin` PAT on the management API, and `POST /v2/idp_intents` for the Google IdP: with
+`x-zitadel-public-host: auth.geekstyle.net` it returns the Google authorize URL; with a foreign host it is refused
+("public domain not trusted"). A full Google sign-in was left to the owner. Rollback: the v4.20.6 digests are in the
+comments of `zitadel-values.yaml`.
 
 ### v4.20.0 → v4.20.6 (2026-11-26)
 
