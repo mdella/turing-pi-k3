@@ -41,7 +41,9 @@ gone afterwards.
 ### Pieces
 
 1. **Deployment `hermes-browser`.**
-   - Image `ghcr.io/browserless/chromium:v2.56.7`, pinned by multi-arch digest; it has an arm64 build.
+   - Image `ghcr.io/browserless/chromium:v2.65.0` (Chrome 159, since 2026-12-08; was v2.56.7), pinned by multi-arch digest;
+     it has an arm64 build. Upgrade with `kubectl set image` (the file's IPv6 placeholder makes a full apply fail), then rerun
+     tests 1 and 2 below; on 2026-12-08 they ran as a small CDP script from the gateway pod (Python `websockets`, `$BROWSER_CDP_URL`).
    - Runs as uid 999 (`blessuser`), with a read-only root filesystem, all capabilities dropped and seccomp
      RuntimeDefault.
    - emptyDirs for `/tmp` and `/dev/shm`.
