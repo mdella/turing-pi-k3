@@ -41,6 +41,11 @@ prometheusOperator:
 grafana:
   # CHANGE_ME: set a strong admin password before deploying
   adminPassword: "<CHANGE_ME: Grafana admin password>"
+  # Pinned 2026-12-08 ahead of the chart (83.6.0 ships 12.4.3, which misses ~40 CVE fixes). Drop or bump this when
+  # the chart is upgraded. Previous: 12.4.3@sha256:2e986801428cd689c2358605289c90ab37d2b39e24808874971f54c99bcdc412
+  image:
+    tag: "12.4.17"
+    sha: "dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b"
   service:
     type: LoadBalancer
     ipFamilyPolicy: PreferDualStack

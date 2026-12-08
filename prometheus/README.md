@@ -45,6 +45,30 @@ helm upgrade monitoring prometheus-community/kube-prometheus-stack \
   -f kube-prometheus-stack-values.yaml
 ```
 
+### Grafana image only (2026-12-08: 12.4.3 → 12.4.17)
+
+The chart lags Grafana's patch releases, and Grafana publishes its advisories on grafana.com and in the release notes,
+not as GitHub advisories. 12.4.4–12.4.17 fix about 40 CVEs (highs include an SSO settings authorization bypass, alerting
+contact point credential exposure and folder privilege escalation; one medium is reachable from the login page without
+signing in). The image is pinned on the same chart version, so nothing else in the stack changes:
+
+```bash
+helm upgrade monitoring prometheus-community/kube-prometheus-stack -n monitoring --version 83.6.0 \
+  --reuse-values -f prometheus-lb-values.yaml \
+  --set grafana.image.tag=12.4.17 --set grafana.image.sha=<index digest>
+```
+
+Dry-run first (`--dry-run=server`, diff against `helm get manifest`): the only changes should be the image and version
+labels. Grafana keeps its database in an `emptyDir`, so a restart drops anything made in the UI; dashboards, data sources
+and sign-in come from provisioning and Zitadel. Checked after: `/api/health` 12.4.17, sign-in redirect to Zitadel,
+32 dashboards, a Prometheus query through Grafana, Alertmanager through Grafana's proxy.
+
+**Gotcha: pinned MetalLB addresses are re-checked on any Service update.** The live release still had
+`fd00::210` for Prometheus from before the IPv6 pool moved to `fd00:14::` (2026-11-08); the address was kept only because
+it was allocated before the move. The first upgrade changed the Service's version label, MetalLB refused the old address
+(`AllocationFailed … not allowed in config`) and Prometheus lost 192.168.4.210 for 11 minutes, while `--wait` timed out.
+Always include `-f prometheus-lb-values.yaml` in upgrades.
+
 ## Components
 
 | Component | Pod | Purpose |
