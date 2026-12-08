@@ -30,6 +30,16 @@ https://uptime.geekstyle.net, LAN and NetBird only, with a Let's Encrypt cert th
 `192.168.4.209` was removed 2026-11-02. Argo CD manages this app from the private `geekstyle/platform/k3s-gitops`, on manual
 sync, so `uptime-kuma.yaml` here is out of date.
 
+### Upgrades
+
+The image is pinned by tag and digest in the gitops manifest. Upgrade: back up the database on the PVC with
+`sqlite3 /app/data/kuma.db ".backup /app/data/kuma-pre-<ver>-<date>.db"`, merge the new pin, then sync the app in Argo CD
+(Recreate: monitoring pauses for about a minute while the image is pulled).
+
+- **2026-12-08: 2.5.8 → 2.5.13.** Was the floating tag `2`. Fixes a medium advisory (Host header could poison a status
+  page's cached RSS feed, fixed in 2.5.9) and brings Node.js and Chromium security updates. No migrations. After the
+  sync, all monitors reported again within a minute. 3.0 is still beta.
+
 No notification channels are configured, so nothing alerts when a monitor goes down. The Ghost Blog monitor has shown a
 false down since 2026-09-24: `http://192.168.4.204` now redirects to HTTPS on an address that doesn't serve it.
 
