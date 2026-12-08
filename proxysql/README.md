@@ -151,6 +151,31 @@ kubectl rollout restart deployment/proxysql -n mariadb
 mysql -h 192.168.4.207 -P 3306 -useaweedfs -p<password> seaweedfs
 ```
 
+## Upgrades
+
+ProxySQL keeps no state here: every pod loads `proxysql.cnf` from the ConfigMap on start, so an upgrade is an image
+change. Don't `kubectl apply` `proxysql.yaml` (its ConfigMap has `CHANGE_ME` placeholders); use
+`kubectl -n mariadb set image deploy/proxysql proxysql=<image>`. The rolling update keeps one pod serving; SeaweedFS
+filers drop their idle connections ("closing bad idle connection") and reconnect.
+
+Test a new version first with a throwaway Pod (`proxysql-3-test`, no labels the Services select) mounting the live
+`proxysql-config`: compare `runtime_mysql_servers` (same Galera writer), query rules and users with the running
+pods, run a query as `seaweedfs` on 6033, and the exporter's `stats_mysql_connection_pool` query as `radmin` from
+the exporter pod.
+
+### 2.7.1 → 3.0.13 (2026-12-08, security)
+
+2.7.x had unfixed advisories, including two critical ones fixed only in 3.0.9 (a pre-auth heap overflow in
+first-packet handling; PROXY protocol v1 source spoofing, not enabled here) and several pre-auth memory bugs fixed
+in 3.0.7–3.0.13. 3.0.x is the stable line (3.1 and 4.0 are pre-releases). No config changes were needed. Checked:
+same hostgroups and writer as 2.7.1, routing per rule, `seaweedfs` login and transactions, exporter metrics, and a
+file written, read and deleted through a SeaweedFS filer. Rollout about 40 s.
+
+New in 3.0: each TCP probe that opens the port without logging in is logged as `Closing unhealthy client
+connection … user 'unknown'` (the kubelet's `tcpSocket` probes from the node's `.1` address, and Uptime Kuma's TCP
+monitor on 192.168.4.207:3306). Harmless. Clients of the LoadBalancer address as of 2026-12-08: only that monitor;
+SeaweedFS uses the ClusterIP.
+
 ## Updating Config
 
 ProxySQL config lives in the `proxysql-config` ConfigMap. To apply changes:

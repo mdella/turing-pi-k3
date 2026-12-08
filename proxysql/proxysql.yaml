@@ -159,7 +159,10 @@ spec:
                 topologyKey: kubernetes.io/hostname
       containers:
         - name: proxysql
-          image: proxysql/proxysql:2.7.1
+          # 3.0.13 since 2026-12-08 (security; 2.7 had unfixed pre-auth memory bugs). Upgrade with `kubectl set image`:
+          # the ConfigMap above holds password placeholders and must not be applied over the live one.
+          # Previous: proxysql/proxysql:2.7.1@sha256:cd866337812d98b9df83abeae9f51728f7cd5b1cdd97e788a1200452d9b7e075
+          image: proxysql/proxysql:3.0.13@sha256:47b19a57ab09a6d7b22645d43f4394d9d69aa707bb0b3d9c7116323044a80c8f
           ports:
             - name: mysql
               containerPort: 6033
