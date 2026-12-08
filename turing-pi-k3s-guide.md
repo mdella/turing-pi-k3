@@ -1188,7 +1188,7 @@ Install cert-manager (required)
 
 ```bash
 kubectl apply -f \
-  https://github.com/cert-manager/cert-manager/releases/download/v1.19.3/cert-manager.yaml
+  https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
  
 kubectl -n cert-manager rollout status deploy/cert-manager
 kubectl -n cert-manager rollout status deploy/cert-manager-webhook
