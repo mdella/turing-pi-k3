@@ -1,6 +1,6 @@
 # External Secrets Operator — syncs secrets from OpenBao into Kubernetes Secrets.
 #   helm upgrade --install external-secrets external-secrets/external-secrets \
-#     -n external-secrets --create-namespace --version 2.11.0 -f values.yaml
+#     -n external-secrets --create-namespace --version 2.15.0 -f values.yaml
 installCRDs: true
 serviceAccount:
   name: external-secrets        # bound to OpenBao kubernetes-auth role "external-secrets"

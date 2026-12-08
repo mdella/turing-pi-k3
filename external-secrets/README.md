@@ -5,7 +5,7 @@ truth lives in OpenBao.
 
 | Detail | Value |
 |---|---|
-| Chart | `external-secrets/external-secrets` **2.11.0** (ns `external-secrets`), values in `values.yaml` |
+| Chart | `external-secrets/external-secrets` **2.15.0** (ns `external-secrets`), values in `values.yaml` |
 | Store | `ClusterSecretStore/openbao` → `http://openbao-active.openbao.svc.cluster.local:8200`, KV v2 `secret/` |
 | Auth | OpenBao kubernetes auth, role `external-secrets` (ServiceAccount `external-secrets/external-secrets`) |
 | Scope | policy `external-secrets` = **read-only `secret/k8s/*`** — anything else is denied (tested) |
@@ -14,10 +14,26 @@ truth lives in OpenBao.
 
 ```bash
 helm upgrade --install external-secrets external-secrets/external-secrets \
-  -n external-secrets --create-namespace --version 2.11.0 -f values.yaml
+  -n external-secrets --create-namespace --version 2.15.0 -f values.yaml
 kubectl apply -f clustersecretstore-openbao.yaml
 kubectl get clustersecretstore openbao        # READY True, "store validated"
 ```
+
+## Upgrades
+
+`helm upgrade` with the install command above and the new `--version` (CRDs come with the chart, `installCRDs: true`).
+Before: compare `helm show values` and the rendered manifests, check no CRD version is dropped, and hash each synced
+Secret's data. After: force a sync (`kubectl annotate externalsecret <name> force-sync=$(date +%s) --overwrite`),
+all ExternalSecrets `SecretSynced`, hashes unchanged, and an ExternalSecret for a key outside `secret/k8s/` must
+fail with a 403 from OpenBao and create no Secret.
+
+### 2.11.0 → 2.15.0 (2026-12-08, security)
+
+Fixes GHSA-ghx2-3pvr-6px5 (high, a disabled ClusterSecretStore reconciler bypassed through `sourceRef.storeRef`),
+GHSA-v6x5-m838-gqph (medium, privilege escalation via secret overriding) and GHSA-g532-v72x-9hhj (medium, memory
+exhaustion in template rendering). No breaking changes for this setup: chart values only gained a leader-election
+RBAC toggle, the same 25 CRDs and API versions. Upgrade took about 1 minute. Checked: all five ExternalSecrets
+resynced with unchanged data, the store `Valid`, the scope test denied (403), webhook CA injected.
 
 ## Using it
 
