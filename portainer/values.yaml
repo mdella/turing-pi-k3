@@ -1,0 +1,17 @@
+# helm upgrade --install portainer portainer/portainer -n portainer --version 245.4.1 -f portainer/values.yaml --wait
+# Image pinned by tag and digest (2026-12-08). Previous: portainer/portainer-ce:2.33.7 (chart 239.1.0 had been
+# installed with --reuse-values, which kept the 2.33.7 tag from the old chart's defaults).
+image:
+  repository: portainer/portainer-ce
+  tag: 2.45.4@sha256:18616fff2998f8ca0e8ebe7f028658ae1682859cf43f212f81a849c1093ad639
+
+# The 239+ charts dereference these; empty strings keep the old behaviour (no DB encryption secret, admin password
+# set in the UI on first start).
+adminPassword:
+  existingSecret: ""
+dbEncryption:
+  existingSecret: ""
+
+service:
+  type: LoadBalancer
+  ipFamilyPolicy: PreferDualStack

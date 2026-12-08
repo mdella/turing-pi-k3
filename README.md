@@ -119,7 +119,7 @@ The cluster uses a three-server HA topology with embedded etcd, giving it quorum
 | Load Balancer | MetalLB (L2 mode) | Dual-stack external service IPs |
 | Ingress | Nginx Ingress Controller | HTTP/S routing with dual-stack support |
 | Storage | Longhorn | Distributed, replicated NVMe storage |
-| Dashboard | Portainer | Cluster management UI (192.168.4.200) |
+| Dashboard | Portainer | Cluster management UI (192.168.4.200), see `portainer/` |
 | Monitoring | Prometheus + Grafana | Metrics, dashboards, and alerting |
 
 ---
