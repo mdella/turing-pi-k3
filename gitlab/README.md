@@ -15,7 +15,7 @@ need macOS or its GPU, and a Docker runner for fast Linux container jobs (see
 |---|---|
 | URL | `https://scm.geekstyle.net` (public, via Cloudflare) — `gitlab.geekstyle.net` was retired 2026-09-27 |
 | Pages | `pages.geekstyle.net` |
-| Version | `gitlab/gitlab-ce:19.5.8-ce.0` (pinned; 19.5 is a required upgrade stop; 19.5.8 = critical Ruby fix CVE-2026-132825, see the upgrade note below) |
+| Version | `gitlab/gitlab-ce:19.5.9-ce.0` (pinned; 19.5 is a required upgrade stop; 19.5.9 = 13 security fixes + nginx 1.31.9, see the upgrade notes below) |
 | IP | `192.168.4.201` (shared ingress-nginx) |
 | Git over SSH | `git@git.geekstyle.net:<group>/<project>.git`, port 22 (IPv4: LAN/netbird; IPv6: LAN via `fd00:14::cafe:200`, internet via a port forward). See "Git over SSH" |
 | Default admin | `root` |
@@ -182,7 +182,7 @@ Git over SSH goes to `git.geekstyle.net`, not through Cloudflare (see "Git over 
 | `mac-studio-ci` | shell (no containers) | Mac Studio, `/Users/gitlab-ci/gitlab-runner/`, LaunchDaemon `com.mdella.gitlab-runner-ci`, runs as the non-admin user `gitlab-ci`; **project/group runner for cheshire** | `macos`, `arm64`, `shell`, `metal`, `mac-studio` (`arm64` replaced a wrong `amd64` 2026-10-30) | **no** |
 | `mac-studio-docker` | Docker (Linux arm64 containers) | Mac Studio, `~/gitlab-runner/` (mdella), LaunchDaemon `com.mdella.gitlab-runner`; containers run in mdella's Colima VM | `docker`, `mac-studio-docker` | **no** |
 
-Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.5.8; cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.5.4 (2026-11-27, `mac-runner-upgrade.sh v19.5.4`). Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
+Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.5.9; cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.5.4 (2026-11-27, `mac-runner-upgrade.sh v19.5.4`). Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
 
 **Mac Studio runners.** Two `gitlab-runner` 19.5.4 processes, one per Unix user:
 
@@ -557,3 +557,19 @@ Not fixed by this: GitLab's bundled nginx is still 1.31.4, affected by the nginx
 CVE-2026-123633, fixed in nginx 1.30.7 / 1.31.9). It is only reached from ingress-nginx over HTTP/1.1, so it is not
 exposed; take the next GitLab patch that bumps nginx.
 
+## Upgrade 19.5.8 → 19.5.9 (2026-12-08, security)
+
+19.5.9 (patch release of 2026-11-25): 13 security fixes (12 medium, 1 low; among them a dependency-proxy session cookie
+leak, unauthenticated Service Desk quick actions, approval reset bypass, SSRF in repository import), the GPGME double
+free CVE-2026-129975, **nginx 1.31.9** (closes the HTTP/2 RCE note above) and PostgreSQL 17.12. Behaviour changes:
+the first push to an MR after the upgrade drops its approvals (approvals aren't required here); CI job-token Git
+requests now count toward the user's rate limit.
+
+Same routine as 19.5.8: 0 unfinished batched migrations, 0 running/pending CI jobs, nightly backup complete; Longhorn
+snapshot `gitlab-data-pre-19-5-9`; image pre-pulled on node1; `kubectl diff` showed only the tag; applied (Recreate).
+Ready after ~4 min, sign-in 200 a minute later. Checks: API version 19.5.9, 12/12 omnibus services up, 0 pending
+migrations, embedded nginx 1.31.9 and PostgreSQL 17.12, Pages sites 200, registry 401 (expected); the k3s runner's
+polls failed during the downtime and resumed on their own. The Mac runners' `contacted_at` stayed at its
+pre-upgrade value: their polls are held by Workhorse's long polling and answered 204 there, so Rails doesn't update it.
+Check `/var/log/gitlab/gitlab-workhorse/current` for `jobs/request` by user agent instead (both Macs polling, 204).
+Hermes' GitLab MCP sessions were parked during the downtime and revived on their own.
