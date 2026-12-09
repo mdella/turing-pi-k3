@@ -1,0 +1,20 @@
+# Prometheus scrape of the Longhorn managers (port 9500). The `release: monitoring` label is what the
+# kube-prometheus-stack Prometheus selects on; without it (2026-02 to 2026-12-09) Longhorn was never scraped.
+# Needed by the Longhorn backup alerts in prometheus/alerts/cluster-health-rules.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: longhorn-prometheus
+  namespace: longhorn-system
+  labels:
+    name: longhorn-prometheus
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: longhorn-manager
+  namespaceSelector:
+    matchNames:
+    - longhorn-system
+  endpoints:
+  - port: manager

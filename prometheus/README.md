@@ -228,10 +228,12 @@ because they carry the `release: monitoring` label:
 | ProxySQL exporter | `mariadb` namespace | 42004 |
 | SeaweedFS (master/filer/volume) | `seaweedfs` namespace | 9327 |
 | OpenBao | `openbao` namespace | 8200 (`/v1/sys/metrics`) |
-| Longhorn | `longhorn-system` namespace (`longhorn-prometheus`) | 9500 |
+| Longhorn | `longhorn-system` namespace (`longhorn-prometheus`, [`../longhorn/servicemonitor.yaml`](../longhorn/servicemonitor.yaml)) | 9500 |
 
 The Prometheus Operator discovers ServiceMonitors across all namespaces by default
-in this configuration — no additional namespace selector changes are needed.
+in this configuration — no additional namespace selector changes are needed. A ServiceMonitor without the
+`release: monitoring` label is silently ignored: Longhorn's lacked it from install until 2026-12-09, so Longhorn was
+never scraped.
 
 ## Common Commands
 
@@ -267,7 +269,8 @@ k3-node1, e.g. `ssh -N -L 9090:192.168.4.210:9090 -L 3000:192.168.4.202:80 k3-no
 
 ## Alerting
 
-> **Status (checked 2026-10-12): `alerting-values.yaml` is NOT applied yet.** It is waiting on Secret
+> **Status (checked 2026-10-12, still true 2026-12-09): `alerting-values.yaml` is NOT applied yet.** No Helm revision of
+> `monitoring` has ever contained it. It is waiting on Secret
 > `alertmanager-discord`, which does not exist. Every alert still goes to the `"null"` receiver. The
 > `cluster-health` PrometheusRule is live, but nothing delivers its alerts.
 
@@ -276,7 +279,7 @@ Ghost DB backups all broken): `KubeNodeNotReady` and `KubeJobFailed` fired unsee
 
 | File | What |
 |---|---|
-| [`alerts/cluster-health-rules.yaml`](alerts/cluster-health-rules.yaml) | `PrometheusRule` (`release: monitoring`): **ClusterNodeDown** (node not Ready 5m), **BackupLastRunFailed** (latest scheduled run of a `*backup*`/`*snapshot*` CronJob didn't succeed within 2h), **BackupStale** (no success in 26h). All `severity: critical` |
+| [`alerts/cluster-health-rules.yaml`](alerts/cluster-health-rules.yaml) | `PrometheusRule` (`release: monitoring`): **ClusterNodeDown** (node not Ready 5m), **BackupLastRunFailed** (latest scheduled run of a `*backup*`/`*snapshot*` CronJob didn't succeed within 2h), **BackupStale** (no success in 26h; suspended CronJobs excluded since 2026-12-09), and since 2026-12-09 per-volume Longhorn backup checks: **LonghornBackupStale** (a volume that has had a backup has none in 26h), **LonghornBackupFailed** (a backup in Error state 15m), **LonghornBackupMetricsMissing** (no Longhorn metrics 2h). All `severity: critical` |
 | [`alerting-values.yaml`](alerting-values.yaml) | Alertmanager → **Discord** for `severity=critical` (webhook URL from Secret `alertmanager-discord`); disables the k3s false positives `KubeControllerManagerDown` / `KubeSchedulerDown` / `KubeProxyDown` |
 
 Apply (on top of the deployed release, so its real values such as the Grafana password are kept):
@@ -286,7 +289,8 @@ kubectl apply -f alerts/cluster-health-rules.yaml
 read -rs URL && printf '%s' "$URL" | kubectl -n monitoring create secret generic alertmanager-discord \
   --from-file=webhook-url=/dev/stdin; unset URL
 helm upgrade monitoring kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
-  --version 83.6.0 -n monitoring --reuse-values -f alerting-values.yaml
+  --version 83.6.0 -n monitoring --reuse-values -f alerting-values.yaml -f prometheus-lb-values.yaml
+# Keep -f prometheus-lb-values.yaml: without it a stale pinned IP can drop Prometheus's LoadBalancer address (2026-12-08).
 ```
 Test delivery: `amtool alert add TestAlert severity=critical --alertmanager.url=http://localhost:9093`
 (from inside the Alertmanager pod).

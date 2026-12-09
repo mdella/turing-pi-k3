@@ -37,6 +37,11 @@ resolve on the nodes.
   `postgres:17` pod. Postgres replayed its WAL, started, and its row counts matched the live database. The scratch
   resources were then deleted.
 
+- **Alerts (2026-12-09):** `LonghornBackupStale`, `LonghornBackupFailed` and `LonghornBackupMetricsMissing` in
+  [`../prometheus/alerts/cluster-health-rules.yaml`](../prometheus/alerts/cluster-health-rules.yaml), on the Longhorn
+  metrics from [`servicemonitor.yaml`](servicemonitor.yaml). The CronJob alerts there cover `nas-daily-backup` too.
+  Alertmanager does not deliver them anywhere yet (see the Prometheus README, Alerting).
+
 To restore a real volume, make a new volume from the backup (Longhorn UI → Backup, or the `Volume` CR above), then
 point the workload at it. If the cluster is lost, the backups are still in the bucket. Make a new Garage key for the
 bucket, recreate the Secret, set the backup target, and Longhorn lists the backups again.

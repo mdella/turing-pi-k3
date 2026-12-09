@@ -55,10 +55,12 @@ spec:
 
         - alert: BackupStale
           # No successful run in more than 26h (all these jobs are daily). Catches jobs that
-          # are suspended, never scheduled, or have no last-schedule metric.
+          # were never scheduled or have no last-schedule metric. Suspended CronJobs are left out
+          # (2026-12-09: hermes/signal-cli-backup-offnode is suspended on purpose and fired forever).
           expr: >-
             (time() - kube_cronjob_status_last_successful_time{cronjob=~".*(backup|snapshot).*"})
               > 26 * 3600
+            unless on(namespace, cronjob) kube_cronjob_spec_suspend == 1
           for: 15m
           labels:
             severity: critical
@@ -67,3 +69,50 @@ spec:
             summary: "Backup {{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded in {{ $value | humanizeDuration }}"
             description: >-
               No successful run of {{ $labels.namespace }}/{{ $labels.cronjob }} for over 26 hours.
+
+    # Longhorn backups to Garage on the NAS (RecurringJob nas-daily-backup, added 2026-12-09). The CronJob rules
+    # above only see that the job ran; these check every volume. Metrics come from the longhorn-prometheus
+    # ServiceMonitor (turing-pi-k3 longhorn/servicemonitor.yaml).
+    - name: cluster-health.longhorn-backups
+      rules:
+        - alert: LonghornBackupStale
+          # Any volume that has ever had a backup (timestamp > 0) and none in the last 26h. Volumes that were never
+          # backed up report 0 and are ignored, so a newly labelled volume is only watched after its first backup.
+          expr: >-
+            time() - max by (volume, pvc_namespace, pvc) (longhorn_volume_last_backup_at > 0)
+              > 26 * 3600
+          for: 15m
+          labels:
+            severity: critical
+            team: homelab
+          annotations:
+            summary: "Longhorn backup of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is {{ $value | humanizeDuration }} old"
+            description: >-
+              No successful Longhorn backup of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} ({{ $labels.volume }})
+              for over 26 hours. Check the backup target (kubectl -n longhorn-system get backuptargets.longhorn.io),
+              the NAS / Garage, and kubectl -n longhorn-system get backups.longhorn.io.
+
+        - alert: LonghornBackupFailed
+          # longhorn_backup_state: 0=New 1=Pending 2=InProgress 3=Completed 4=Error 5=Unknown
+          expr: max by (volume, backup) (longhorn_backup_state) == 4
+          for: 15m
+          labels:
+            severity: critical
+            team: homelab
+          annotations:
+            summary: "Longhorn backup {{ $labels.backup }} of volume {{ $labels.volume }} failed"
+            description: >-
+              kubectl -n longhorn-system get backups.longhorn.io {{ $labels.backup }} -o jsonpath='{.status.error}'
+
+        - alert: LonghornBackupMetricsMissing
+          # Without these metrics LonghornBackupStale can never fire.
+          expr: absent(longhorn_volume_last_backup_at)
+          for: 2h
+          labels:
+            severity: critical
+            team: homelab
+          annotations:
+            summary: "No Longhorn metrics in Prometheus for 2h"
+            description: >-
+              longhorn_volume_last_backup_at is missing, so backup age is not being watched. Check that the
+              longhorn-prometheus ServiceMonitor still has the label release=monitoring and its targets are up.
