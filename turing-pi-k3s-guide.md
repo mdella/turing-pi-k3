@@ -1124,8 +1124,9 @@ helm repo update
 # Make sure the multipathd blacklist from Section 3.7 is in place on every node first.
 # nodeDownPodDeletionPolicy lets StatefulSet/Deployment pods on a dead node be
 # force-deleted, so their Longhorn volumes can re-attach elsewhere (live setting).
+# Current version and upgrade steps: longhorn/README.md (values in longhorn/values.yaml).
 helm install longhorn longhorn/longhorn \
-  --version 1.11.1 \
+  --version 1.11.3 \
   --namespace longhorn-system --create-namespace \
   --set defaultSettings.defaultReplicaCount=3 \
   --set defaultSettings.createDefaultDiskLabeledNodes=true \

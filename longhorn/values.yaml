@@ -1,0 +1,8 @@
+# Longhorn Helm values (chart longhorn/longhorn 1.11.3, 2026-12-09). Upgrade steps: README.md.
+#   helm upgrade longhorn longhorn/longhorn -n longhorn-system --version <ver> -f longhorn/values.yaml
+defaultSettings:
+  createDefaultDiskLabeledNodes: true
+  defaultReplicaCount: 3
+  # Lets StatefulSet/Deployment pods on a dead node be force-deleted so their volumes can reattach elsewhere.
+  # Was set live before 2026-12-09; same value.
+  nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
