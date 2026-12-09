@@ -269,31 +269,49 @@ k3-node1, e.g. `ssh -N -L 9090:192.168.4.210:9090 -L 3000:192.168.4.202:80 k3-no
 
 ## Alerting
 
-> **Status (checked 2026-10-12, still true 2026-12-09): `alerting-values.yaml` is NOT applied yet.** No Helm revision of
-> `monitoring` has ever contained it. It is waiting on Secret
-> `alertmanager-discord`, which does not exist. Every alert still goes to the `"null"` receiver. The
-> `cluster-health` PrometheusRule is live, but nothing delivers its alerts.
-
-Because of this, nothing was delivered when node2 was down for four months (Ghost, Galera, SeaweedFS S3 and the
-Ghost DB backups all broken): `KubeNodeNotReady` and `KubeJobFailed` fired unseen. The files below fix this once applied.
+**Live since 2026-12-09:** every `severity=critical` alert goes to a Discord channel, with resolve messages. Everything
+else goes to the `"null"` receiver. Before that date no alert was ever delivered: `alerting-values.yaml` had never been
+applied. That is how node2 stayed down for four months unnoticed (Ghost, Galera, SeaweedFS S3 and the Ghost DB backups
+all broken); `KubeNodeNotReady` and `KubeJobFailed` fired with no one to see them.
 
 | File | What |
 |---|---|
-| [`alerts/cluster-health-rules.yaml`](alerts/cluster-health-rules.yaml) | `PrometheusRule` (`release: monitoring`): **ClusterNodeDown** (node not Ready 5m), **BackupLastRunFailed** (latest scheduled run of a `*backup*`/`*snapshot*` CronJob didn't succeed within 2h), **BackupStale** (no success in 26h; suspended CronJobs excluded since 2026-12-09), and since 2026-12-09 per-volume Longhorn backup checks: **LonghornBackupStale** (a volume that has had a backup has none in 26h), **LonghornBackupFailed** (a backup in Error state 15m), **LonghornBackupMetricsMissing** (no Longhorn metrics 2h). All `severity: critical` |
-| [`alerting-values.yaml`](alerting-values.yaml) | Alertmanager → **Discord** for `severity=critical` (webhook URL from Secret `alertmanager-discord`); disables the k3s false positives `KubeControllerManagerDown` / `KubeSchedulerDown` / `KubeProxyDown` |
+| [`alerts/cluster-health-rules.yaml`](alerts/cluster-health-rules.yaml) | `PrometheusRule` (`release: monitoring`). **ClusterNodeDown**: node not Ready for 5m. **BackupLastRunFailed**: latest scheduled run of a `*backup*`/`*snapshot*` CronJob didn't succeed within 2h. **BackupStale**: no success in 26h (suspended CronJobs excluded). Longhorn per-volume checks: **LonghornBackupStale** (a volume that has had a backup has none in 26h), **LonghornBackupFailed** (backup in Error state 15m), **LonghornBackupMetricsMissing** (no Longhorn metrics 2h). All `severity: critical` |
+| [`alerts/alertmanager-discord.yaml`](alerts/alertmanager-discord.yaml) | `AlertmanagerConfig`: `severity=critical` → Discord. The webhook URL comes from Secret `monitoring/alertmanager-discord` (key `webhook-url`, created by the owner, never committed) |
+| [`alerting-values.yaml`](alerting-values.yaml) | Base Alertmanager config (`"null"` receiver, Watchdog route, inhibit rules); `alertmanagerConfigMatcherStrategy: None`; disables the k3s false positives `KubeControllerManagerDown` / `KubeSchedulerDown` / `KubeProxyDown` |
+
+The Discord receiver is an `AlertmanagerConfig` and not part of `alerting-values.yaml`. The Prometheus Operator in chart
+83.6.0 (v0.90.1) checks the config against an Alertmanager schema that lacks Discord `webhook_url_file`, and it refused
+the whole config (Helm revision 9; Alertmanager kept running its old config). `alertmanagerConfigMatcherStrategy: None`
+stops the operator from limiting that route to `namespace="monitoring"` alerts. The generated route is placed first,
+with `continue: true`.
 
 Apply (on top of the deployed release, so its real values such as the Grafana password are kept):
 ```bash
 kubectl apply -f alerts/cluster-health-rules.yaml
 # Discord webhook Secret: create it yourself, never commit the URL
-read -rs URL && printf '%s' "$URL" | kubectl -n monitoring create secret generic alertmanager-discord \
-  --from-file=webhook-url=/dev/stdin; unset URL
-helm upgrade monitoring kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
-  --version 83.6.0 -n monitoring --reuse-values -f alerting-values.yaml -f prometheus-lb-values.yaml
+read -rsp "Discord webhook URL: " URL; echo
+printf '%s' "$URL" | kubectl -n monitoring create secret generic alertmanager-discord --from-file=webhook-url=/dev/stdin; unset URL
+helm upgrade monitoring prometheus-community/kube-prometheus-stack --version 83.6.0 -n monitoring \
+  --reuse-values -f alerting-values.yaml -f prometheus-lb-values.yaml
 # Keep -f prometheus-lb-values.yaml: without it a stale pinned IP can drop Prometheus's LoadBalancer address (2026-12-08).
+kubectl apply -f alerts/alertmanager-discord.yaml
 ```
-Test delivery: `amtool alert add TestAlert severity=critical --alertmanager.url=http://localhost:9093`
-(from inside the Alertmanager pod).
+Check: `kubectl -n monitoring get alertmanager -o jsonpath='{.items[0].status.conditions}'` shows `Reconciled` True.
+Inside the Alertmanager pod, `amtool config routes --config.file=/etc/alertmanager/config_out/alertmanager.env.yaml`
+lists the `monitoring/discord/discord` route.
+
+Tested 2026-12-09:
+- A test alert sent with `amtool alert add … severity=critical` was delivered, and so was its resolve.
+- An end-to-end test also worked: a temporary `PrometheusRule` with `expr: vector(1)` fired and resolved through
+  Prometheus.
+- Across the 4 notifications, `alertmanager_notifications_failed_total{integration="discord"}` stayed at 0.
+
+To send a test alert (from inside the Alertmanager pod; resolve it with the same command plus `--end=<now RFC3339>`):
+```bash
+amtool --alertmanager.url=http://localhost:9093 alert add DiscordDeliveryTest severity=critical \
+  --annotation='summary="test"'
+```
 
 ## Known Issues / Notes
 

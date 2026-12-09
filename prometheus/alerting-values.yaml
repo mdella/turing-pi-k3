@@ -6,16 +6,23 @@
 #   helm upgrade monitoring prometheus-community/kube-prometheus-stack -n monitoring \
 #     --version 83.6.0 --reuse-values -f alerting-values.yaml
 #
-# Prerequisite: the Discord webhook Secret (create it yourself; never commit the URL):
-#   read -rs URL   # paste the webhook URL, Enter
+# Discord delivery itself is NOT in this file: it is the AlertmanagerConfig in alerts/alertmanager-discord.yaml, which
+# reads the webhook URL from Secret monitoring/alertmanager-discord (create it yourself; never commit the URL):
+#   read -rsp "Discord webhook URL: " URL; echo
 #   printf '%s' "$URL" | kubectl -n monitoring create secret generic alertmanager-discord \
 #     --from-file=webhook-url=/dev/stdin; unset URL
-# Alertmanager mounts it at /etc/alertmanager/secrets/alertmanager-discord/webhook-url.
+# Why not a discord receiver here with webhook_url_file: the Prometheus Operator in chart 83.6.0 (v0.90.1) validates
+# this config against an Alertmanager schema without discord webhook_url_file and refuses the whole config
+# (tried 2026-12-09, helm revision 9; Alertmanager kept its old config).
 
 alertmanager:
   alertmanagerSpec:
-    secrets:
-      - alertmanager-discord
+    # Use AlertmanagerConfig routes as written, without the operator adding a namespace="<its namespace>" matcher,
+    # so the Discord route sees alerts from every namespace.
+    alertmanagerConfigMatcherStrategy:
+      type: None
+    # Revision 9 mounted the Discord Secret here; no longer needed (explicit, because --reuse-values keeps old keys).
+    secrets: []
   config:
     global:
       resolve_timeout: 5m
@@ -28,17 +35,10 @@ alertmanager:
       routes:
         - receiver: "null"
           matchers: [alertname = "Watchdog"]
-        # Only critical alerts page Discord: our ClusterNodeDown / BackupLastRunFailed /
-        # BackupStale (prometheus/alerts/cluster-health-rules.yaml) plus the chart's own
-        # critical rules (etcd quorum, API server down, PV filling up, ...).
-        - receiver: discord
-          matchers: [severity = "critical"]
+        # severity=critical goes to Discord through alerts/alertmanager-discord.yaml (the operator puts that
+        # route before these).
     receivers:
       - name: "null"
-      - name: discord
-        discord_configs:
-          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/webhook-url
-            send_resolved: true
     # Chart defaults, repeated because setting `config` replaces the whole default config.
     inhibit_rules:
       - target_matchers: [severity =~ warning|info]

@@ -1,0 +1,29 @@
+# Critical alerts to Discord (2026-12-09). Our ClusterNodeDown / Backup* / LonghornBackup* rules
+# (cluster-health-rules.yaml) plus the chart's own critical rules (etcd quorum, API server down, PV filling up, ...).
+# The webhook URL comes from Secret monitoring/alertmanager-discord, key webhook-url (made by the owner, see
+# ../alerting-values.yaml); the operator copies it into the generated Alertmanager config Secret.
+# Needs alertmanagerConfigMatcherStrategy: None (alerting-values.yaml), otherwise only namespace=monitoring alerts match.
+# Apply: kubectl apply -f alertmanager-discord.yaml
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: discord
+  namespace: monitoring
+spec:
+  route:
+    receiver: discord
+    matchers:
+      - name: severity
+        value: critical
+        matchType: "="
+    groupBy: [alertname, namespace]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 12h
+  receivers:
+    - name: discord
+      discordConfigs:
+        - apiURL:
+            name: alertmanager-discord
+            key: webhook-url
+          sendResolved: true
