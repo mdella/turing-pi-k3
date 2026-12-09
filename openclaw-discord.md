@@ -668,6 +668,43 @@ EOF
 
 **If it happens again:** `openclaw gateway recover-lock` shows the holder; only confirm once that pod is gone. 192.168.4.203:18789 refusing connections is normal (the gateway binds 127.0.0.1).
 
+### 9.7 Incident 2026-12-07 → 2026-12-09: same stale lock after a network outage
+
+**Symptom:** CrashLoopBackOff for about 56 h (486 restarts), with the same 95 s wait and exit 1. The holder was pod `…-lprds`,
+which no longer existed (`holder 7 at openclaw-7f5f5df88d-lprds/pid-ns …, last renewed 198703 s ago`).
+
+**Cause:** on 2026-12-07 the nodes' eth0 links went down twice, at 14:14:07 and 14:15:40 UTC. Each time the link was down
+about 18 s, came up, dropped again for 2 s, then came back. This is the pattern of a Turing Pi BMC reboot resetting the
+onboard switch (see `network/README`). What triggered it is not known.
+- etcd lost its leader and k3s exited on all three servers ("leaderelection lost"). systemd restarted it within about
+  25 s.
+- The openclaw pod on node2 (`…-lprds`, gone at about 14:15) was replaced by `…-b756d` on node3 at 14:17 without a clean
+  shutdown, so its gateway locks stayed on the PVC.
+- The new pod won't reclaim a lock held from another PID namespace, which is the same as in 9.6.
+
+**Fix (2026-12-09, about 15 min):**
+1. Longhorn snapshot `openclaw-data-pre-lock-recovery`.
+2. Scaled the Deployment to 0 and waited for the volume to detach.
+3. Ran a one-off pod `openclaw-recover`: same image digest, user, `openclaw-secrets` and PVC, running `sleep`.
+4. In it, ran `openclaw gateway recover-lock --json` (inspect: the same three records as in 9.6, all from `…-lprds`),
+   then `--confirm <fingerprint>` with a fresh fingerprint. The fingerprint changes on every inspection, so use the one
+   from the run just before. After that, `recover-lock` reported `present: false`.
+5. Ran `openclaw doctor --lint`: the state DB schema was 36/36 with no lease or custody, and the only findings were the
+   three known security warnings. I did **not** run `doctor --fix` this time, because nothing needed repair and `--fix`
+   could change those security settings.
+6. Deleted the recovery pod and scaled back to 1.
+
+The Doctor passed, the gateway was listening after about 60 s, `openclaw channels status` showed Discord as *running,
+connected*, and there were 0 restarts afterwards.
+
+**Prevention, still open:** any network or k3s blip can do this again, and both incidents went unnoticed for days.
+Options:
+- a critical alert on openclaw restarts, now that critical alerts go to Discord;
+- a startup step that checks whether the lock-holding pod still exists, and recovers only if it does not. This needs
+  read access to pods.
+
+Avoid unannounced BMC reboots while the cluster is running.
+
 ## 10. Enable Web Search (Brave API)
 
 By default, OpenClaw cannot search the web. It has a built-in Chromium browser for visiting specific URLs, but web search requires a search API key. OpenClaw uses the Brave Search API, which offers a free tier of 2,000 queries per month.
