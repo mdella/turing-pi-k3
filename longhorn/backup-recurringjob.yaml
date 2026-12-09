@@ -1,0 +1,17 @@
+# Daily Longhorn backups to the Garage S3 bucket on the NAS (backup target s3://longhorn-backups@garage/, set in
+# values.yaml; credential Secret longhorn-backup-s3 is made by the owner's Garage script, not stored here).
+# A volume joins by label:  kubectl -n longhorn-system label volumes.longhorn.io <pvc-...> recurring-job.longhorn.io/nas-daily-backup=enabled
+# Cron is UTC; runs after the 02:00-03:00 snapshot jobs.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: nas-daily-backup
+  namespace: longhorn-system
+spec:
+  task: backup
+  cron: "30 3 * * *"
+  retain: 7
+  concurrency: 2
+  groups: []
+  labels:
+    purpose: nas-backup

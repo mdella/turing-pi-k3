@@ -6,3 +6,8 @@ defaultSettings:
   # Lets StatefulSet/Deployment pods on a dead node be force-deleted so their volumes can reattach elsewhere.
   # Was set live before 2026-12-09; same value.
   nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
+# Backups go to the Garage S3 bucket on the NAS (set live 2026-12-09; see README.md "Backups"). The Secret holds the
+# Garage key and endpoint and is created outside this repo.
+defaultBackupStore:
+  backupTarget: s3://longhorn-backups@garage/
+  backupTargetCredentialSecret: longhorn-backup-s3

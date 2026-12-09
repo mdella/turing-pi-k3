@@ -9,7 +9,37 @@ on every node (guide section 3.7).
 | Chart | `longhorn/longhorn` **1.11.3** (2026-12-09), values in `values.yaml` |
 | Namespace | `longhorn-system` |
 | Engine upgrades | manual (`concurrent-automatic-engine-upgrade-per-node-limit` = 0) |
-| Backup target | none yet: Longhorn volumes have no off-cluster copy |
+| Backup target | Garage S3 on the NAS, `s3://longhorn-backups@garage/` (since 2026-12-09, see [Backups](#backups)) |
+
+## Backups
+
+Since 2026-12-09, Longhorn backs up selected volumes every night to a Garage S3 bucket on the NAS
+(`s3://longhorn-backups@garage/`, `defaultBackupStore` in `values.yaml`). Garage gets its own bucket and key, not
+shared with other apps. The owner creates them with a small script that also writes the credential Secret
+`longhorn-system/longhorn-backup-s3`. That Secret holds `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`AWS_ENDPOINTS`, and it is not stored in this repo. The endpoint is the NAS IP, because the NAS hostname doesn't
+resolve on the nodes.
+
+- **Job:** `backup-recurringjob.yaml`, RecurringJob `nas-daily-backup`, 03:30 UTC, keeps 7 backups per volume, 2
+  volumes at a time. Backups are incremental after the first one.
+- **Volumes:** GitLab data, the Zitadel, Coder and Honcho Postgres volumes, Hermes state, Ghost content and Ghost
+  MariaDB. These are crash-consistent block backups: databases come back through their normal crash recovery.
+  Apps that have their own dumps (Zitadel, Honcho) keep them.
+- **Adding a volume:** label it
+  `kubectl -n longhorn-system label volumes.longhorn.io <pvc-…> recurring-job.longhorn.io/nas-daily-backup=enabled`.
+  If its PVC has the label `recurring-job.longhorn.io/source: enabled` (the Ghost PVCs do), Longhorn copies job labels
+  from the PVC and removes any set on the volume. In that case, label the PVC instead.
+- **First run (2026-12-09):** all 7 volumes in about 7 minutes. GitLab was about 22 GB on disk, and the incremental
+  run straight after took 49 s.
+- **Restore test (2026-12-09):** restored the Coder Postgres backup into a scratch volume with a Longhorn `Volume` that
+  has `spec.fromBackup` set to the backup URL (`kubectl -n longhorn-system get backups.longhorn.io <name> -o
+  jsonpath='{.status.url}'`). Mounted it through a static PV (`csi.volumeHandle` = volume name) in a throwaway
+  `postgres:17` pod. Postgres replayed its WAL, started, and its row counts matched the live database. The scratch
+  resources were then deleted.
+
+To restore a real volume, make a new volume from the backup (Longhorn UI → Backup, or the `Volume` CR above), then
+point the workload at it. If the cluster is lost, the backups are still in the bucket. Make a new Garage key for the
+bucket, recreate the Secret, set the backup target, and Longhorn lists the backups again.
 
 ## Upgrades
 
