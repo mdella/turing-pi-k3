@@ -697,11 +697,13 @@ onboard switch (see `network/README`). What triggered it is not known.
 The Doctor passed, the gateway was listening after about 60 s, `openclaw channels status` showed Discord as *running,
 connected*, and there were 0 restarts afterwards.
 
-**Prevention, still open:** any network or k3s blip can do this again, and both incidents went unnoticed for days.
-Options:
-- a critical alert on openclaw restarts, now that critical alerts go to Discord;
-- a startup step that checks whether the lock-holding pod still exists, and recovers only if it does not. This needs
-  read access to pods.
+**Prevention:** any network or k3s blip can do this again, and both incidents went unnoticed for days.
+- **Done (2026-12-11):** critical alerts `OpenClawCrashLooping` (3+ restarts in 30m) and `OpenClawUnavailable` (no
+  available pod for 15m) in `prometheus/alerts/cluster-health-rules.yaml`, delivered to Discord. Backtested against
+  this incident: the crash-loop alert would have fired within about 20 minutes. Delivery checked with a temporary
+  test rule (fired and resolved in Discord).
+- **Not done:** a startup step that checks whether the lock-holding pod still exists, and recovers only if it does not.
+  This needs read access to pods.
 
 Avoid unannounced BMC reboots while the cluster is running.
 

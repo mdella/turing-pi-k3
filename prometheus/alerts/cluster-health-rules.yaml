@@ -116,3 +116,42 @@ spec:
             description: >-
               longhorn_volume_last_backup_at is missing, so backup age is not being watched. Check that the
               longhorn-prometheus ServiceMonitor still has the label release=monitoring and its targets are up.
+
+    - name: cluster-health.openclaw
+      # Added 2026-12-11. OpenClaw crash-looped unnoticed twice (2026-11-19, 2026-12-07) on a stale gateway lock left
+      # after an unclean pod replacement; see openclaw-discord.md 9.6/9.7. The chart's KubePodCrashLooping is
+      # severity=warning and does not reach Discord. The container has no probes, so a hung (not crashed) gateway
+      # is not caught here.
+      rules:
+        - alert: OpenClawCrashLooping
+          # A crash-looping container restarts about every 5 min (back-off cap), so 3 in 30m means a loop, not a
+          # one-off restart. Backtested: true for the whole 2026-12-07 → 12-09 incident, empty since the fix.
+          expr: >-
+            max by (namespace, pod) (
+              increase(kube_pod_container_status_restarts_total{namespace="openclaw", container="openclaw"}[30m])
+            ) >= 3
+          for: 5m
+          labels:
+            severity: critical
+            team: homelab
+          annotations:
+            summary: "OpenClaw pod {{ $labels.pod }} is crash-looping ({{ $value | humanize }} restarts in 30m)"
+            description: >-
+              Check kubectl -n openclaw logs {{ $labels.pod }} --previous. If it says the gateway is already running
+              or a lock is held, it is the stale-lock problem: follow openclaw-discord.md section 9.7
+              (snapshot, scale to 0, openclaw gateway recover-lock in a one-off pod, scale to 1).
+
+        - alert: OpenClawUnavailable
+          # Catches a pod that never starts (Pending, image pull, volume attach). Scaling to 0 on purpose does not
+          # fire, since the spec drops to 0 too. During a crash loop this flaps, which OpenClawCrashLooping covers.
+          expr: >-
+            max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="openclaw", deployment="openclaw"})
+              < max by (namespace, deployment) (kube_deployment_spec_replicas{namespace="openclaw", deployment="openclaw"})
+          for: 15m
+          labels:
+            severity: critical
+            team: homelab
+          annotations:
+            summary: "OpenClaw has had no available pod for 15m"
+            description: >-
+              kubectl -n openclaw get pods,events. Discord messages to OpenClaw are not being answered.
