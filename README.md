@@ -398,7 +398,9 @@ models are available via the model dropdown.
 
 ```bash
 
-> **Version (2026-10-27):** Open WebUI **v0.12.4** (from 0.11.4; security fixes). Checked first: no use of the env vars changed in 0.12.x, Direct Integrations off with no saved tool servers. Verified: health 200, LiteLLM reachable (3 models), ingress serves `chat.geekstyle.net`. **DNS (2026-11-16):** Cloudflare DNS-only A `chat.geekstyle.net` → `192.168.4.201` (private ingress IP, same pattern as argocd), so no hosts entry is needed any more.
+> **Version (2026-12-11):** Open WebUI **v0.14.0** on all four instances (chat and the three Hermes front ends; cheshire first, luna last), from 0.13.5. The release includes security fixes and database migrations. Before each upgrade: a `webui.db` backup with SQLite's backup API (`webui.db.bak-20261211-v0.13.5`, `integrity_check` ok) and a Longhorn snapshot (`<instance>-pre-0-14-0`, label `purpose=pre-open-webui-0-14-0`). Migrations ended at alembic `3b7e1c9a5f20`. One of them hashes stored API keys, and an existing key still worked afterwards (HTTP 200). The task model setting moved to `system_model.external` and kept its value. `TASK_MODEL` and the `RAG_*` env names still work, and none of them are used here. `X-OpenWebUI-User-*` header forwarding is unchanged. `/health/db` now returns 503 when the database is down.
+>
+> **Earlier (2026-10-27):** Open WebUI **v0.12.4** (from 0.11.4; security fixes). Checked first: no use of the env vars changed in 0.12.x, Direct Integrations off with no saved tool servers. Verified: health 200, LiteLLM reachable (3 models), ingress serves `chat.geekstyle.net`. **DNS (2026-11-16):** Cloudflare DNS-only A `chat.geekstyle.net` → `192.168.4.201` (private ingress IP, same pattern as argocd), so no hosts entry is needed any more.
 
 
 # Deploy

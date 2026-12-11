@@ -45,7 +45,7 @@ spec:
           # Pinned v0.12.4 digest (2026-10-27; v0.11.4 2026-10-08, v0.9.5 before, the floating :main tag before that).
           # 0.12.4 backup: webui.db.bak-20261027-160118-before-0.12.4 + Longhorn snapshot ai-services-open-webui-pre-0-12-4.
           # Upgrade deliberately — Open WebUI runs one-way DB migrations on start (back up webui.db first).
-          image: ghcr.io/open-webui/open-webui@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22   # v0.13.5 (2026-12-03, was v0.13.4; backup webui.db.bak-20261203-v0.13.4 + Longhorn snapshot open-webui-pre-0-13-5)
+          image: ghcr.io/open-webui/open-webui@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10   # v0.14.0 (2026-12-11, was v0.13.5; backup webui.db.bak-20261211-v0.13.5 + Longhorn snapshot open-webui-pre-0-14-0)
           ports:
             - name: http
               containerPort: 8080
