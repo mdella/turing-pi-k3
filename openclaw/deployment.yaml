@@ -1,0 +1,147 @@
+# OpenClaw gateway. Setup and history: ../openclaw-discord.md.
+# Apply:
+#   kubectl apply -f lock-recover-rbac.yaml
+#   kubectl -n openclaw create configmap openclaw-lock-recover --from-file=lock-recover.mjs --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl apply -f deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openclaw
+  namespace: openclaw
+  labels:
+    app: openclaw
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: openclaw
+  template:
+    metadata:
+      labels:
+        app: openclaw
+    spec:
+      serviceAccountName: openclaw
+      automountServiceAccountToken: false
+      initContainers:
+        - name: fix-permissions
+          image: alpine:3.19
+          imagePullPolicy: IfNotPresent
+          # chmod: OpenClaw >= 2026.11 refuses a world-writable /tmp without the sticky bit (emptyDir is 0777)
+          command: ["sh", "-c", "chown -R 1000:1000 /data && chmod 1777 /tmp"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+        # Clears a stale gateway lock whose holder pod no longer exists (openclaw-discord.md 9.8).
+        # Never fails: on any doubt it leaves the lock alone and exits 0.
+        - name: lock-recover
+          image: ghcr.io/openclaw/openclaw:2026.11.6@sha256:65e229536a2698f0ab211c8a3d1c5c8e2685d19379d153e95f93ff76f22779cf
+          imagePullPolicy: IfNotPresent
+          command: ["node", "/scripts/lock-recover.mjs"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          envFrom:
+            - secretRef:
+                name: openclaw-secrets
+          env:
+            - name: NODE_ENV
+              value: "production"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /home/node/.openclaw
+            - name: tmp
+              mountPath: /tmp
+            - name: lock-recover
+              mountPath: /scripts
+              readOnly: true
+            - name: lock-check-token
+              mountPath: /var/run/secrets/lock-check
+              readOnly: true
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: openclaw
+          # pinned (tag + digest); bump deliberately (also in lock-recover above) and run `openclaw doctor --fix` after each jump
+          image: ghcr.io/openclaw/openclaw:2026.11.6@sha256:65e229536a2698f0ab211c8a3d1c5c8e2685d19379d153e95f93ff76f22779cf
+          imagePullPolicy: IfNotPresent
+          # Same as the image's entrypoint + cmd, with the lock check first. Here it can only clear a lock left by a
+          # previous container of this same pod (no API token in this container).
+          command: ["tini", "-s", "--", "sh", "-c",
+                    "node /scripts/lock-recover.mjs; exec node /app/docker-entrypoint.mjs node openclaw.mjs gateway"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - containerPort: 18789
+              name: gateway
+          envFrom:
+            - secretRef:
+                name: openclaw-secrets
+          env:
+            - name: NODE_ENV
+              value: "production"
+          volumeMounts:
+            - name: data
+              mountPath: /home/node/.openclaw
+            - name: tmp
+              mountPath: /tmp
+            - name: lock-recover
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 2Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: openclaw-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 500Mi
+        - name: lock-recover
+          configMap:
+            name: openclaw-lock-recover
+        - name: lock-check-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace

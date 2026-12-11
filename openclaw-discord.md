@@ -702,10 +702,39 @@ connected*, and there were 0 restarts afterwards.
   available pod for 15m) in `prometheus/alerts/cluster-health-rules.yaml`, delivered to Discord. Backtested against
   this incident: the crash-loop alert would have fired within about 20 minutes. Delivery checked with a temporary
   test rule (fired and resolved in Discord).
-- **Not done:** a startup step that checks whether the lock-holding pod still exists, and recovers only if it does not.
-  This needs read access to pods.
+- **Done (2026-12-11):** automatic recovery at startup, see 9.8.
 
 Avoid unannounced BMC reboots while the cluster is running.
+
+### 9.8 Automatic stale-lock recovery (2026-12-11)
+
+The live manifests are now in [`openclaw/`](openclaw/): `deployment.yaml`, `lock-recover-rbac.yaml` and
+`lock-recover.mjs`, which is loaded as ConfigMap `openclaw-lock-recover`. The apply commands are at the top of
+`deployment.yaml`. The Deployment in section 6 is the original version.
+
+`lock-recover.mjs` runs `openclaw gateway recover-lock --json` and recovers (`--confirm`, with the fingerprint from the
+same inspection) only if **every** holder is provably dead:
+- **Holder is another pod**, for example after a network outage or node loss (9.7): the init container `lock-recover`
+  asks the Kubernetes API whether that pod still exists. A 404 counts as proof, because the volume is RWO and the
+  strategy is Recreate. Any other answer leaves the lock alone. The pod's ServiceAccount `openclaw` may only `get` pods
+  in `openclaw`. Its token is projected into the init container only. The gateway container has no API token
+  (`automountServiceAccountToken: false`), so the default token it had before is gone too.
+- **Holder is this pod, but a previous container** (crash or OOM kill, different PID namespace): the gateway container's
+  command runs the same script before the image's usual entrypoint. It also requires the lock to be last renewed at
+  least 30 s ago, so a fast first restart skips and the next restart recovers.
+
+Anything unexpected (an unparseable holder, an API error, a holder still alive) leaves the lock alone. The script always
+exits 0, so the gateway starts as before, and `OpenClawCrashLooping` alerts if it then fails.
+
+**Tested on 2026-12-11, after a Longhorn snapshot `openclaw-data-pre-lock-autorecover`:**
+- `kill -9` on the gateway: the first restart skipped (renewed 8 s ago), the second recovered, and Discord reconnected
+  with no manual step.
+- `kill -9`, then scale to 0 and back to 1: the init container found the holder pod gone and recovered. Discord was
+  connected again.
+
+When bumping the image, change the tag in both containers. Check that the `recover-lock --json` output and the holder
+line format (`holder N at <pod>/pid-ns N, last renewed N s ago`) are unchanged, and that the image entrypoint is still
+`tini -s -- node /app/docker-entrypoint.mjs node openclaw.mjs gateway`.
 
 ## 10. Enable Web Search (Brave API)
 
