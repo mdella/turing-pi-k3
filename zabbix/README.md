@@ -1,6 +1,6 @@
 # Zabbix (Mac Studio)
 
-Zabbix **7.4** server runs on the Mac Studio in jax's Docker Desktop. The web UI and API are at
+Zabbix **8.0** server (the owner upgraded it from 7.4 by 2026-12-12) runs on the Mac Studio in jax's Docker Desktop. The web UI and API are at
 **https://192.168.4.248:8500** (LAN; nginx in front, self-signed cert; the netbird IP doesn't answer on 8500).
 The Mac's own agent is `zabbix_agentd` (Homebrew, user jax) reporting to `127.0.0.1:10051`.
 Alerts: action "Report problems to Zabbix administrators" → Gmail media (users jax, mdella).
@@ -21,14 +21,14 @@ mkdir -p ~/.config/zabbix && read -rs T && printf '%s' "$T" > ~/.config/zabbix/a
 # NetBird monitoring (`netbird/`)
 
 Host **`netbird.cstone.com`** (visible name "NetBird (mdella)", hostid 10788). Tag on everything NetBird-specific:
-`component: netbird`. Dashboard: **Dashboards → "NetBird health"**. Tiles labelled "Mac Studio client" show the NetBird client on the Mac Studio (the client-side check below). The server version is not shown (its metrics expose none). Images on the droplet (`/root/docker-compose.yml`) are **pinned since 2026-09-26**: `netbirdio/netbird-server:0.79.0`, `netbirdio/reverse-proxy:0.79.0`, `netbirdio/dashboard@sha256:b96c67fe89aaed7164513579d00565bd4326d8a5b8b8ee8c8ccf9ca7efa3f288` (the build that was running; it matched no version tag), `traefik:v3.6`. Upgrade deliberately: change the tag, `docker compose pull && docker compose up -d`. Changing an image reference recreates the containers (a brief NetBird outage) even when the image is identical.
+`component: netbird`. Dashboard: **Dashboards → "NetBird health"**. Tiles labelled "Mac Studio client" show the NetBird client on the Mac Studio (the client-side check below). The server version is not shown (its metrics expose none). Images on the droplet (`/root/docker-compose.yml`) are pinned (since 2026-09-26; as of 2026-12-12 `netbirdio/netbird-server:0.84.0`, `netbirdio/reverse-proxy:0.84.0`, `netbirdio/dashboard:v2.100.0`, `traefik:v3.6`). Upgrade deliberately: change the tag, `docker compose pull && docker compose up -d`. Changing an image reference recreates the containers (a brief NetBird outage) even when the image is identical.
 
 ## What is checked
 **Outside-in (pre-existing, unchanged):** public ports 80/443/22 (+ mail ports, which report "not responding"
 because there is no mail server), DNS A/AAAA, STUN 3478/udp, login-page content. The 7 port checks are bound
 to the public-IP interface (82), so they keep testing public exposure.
 
-**Agent (added 2026-09-25):** Zabbix Agent 2 7.4.15 on the droplet, reached over **netbird** at
+**Agent (added 2026-09-25):** Zabbix Agent 2 on the droplet (**8.0.0** since 2026-12-12, from 7.4.16; repo switched with the `zabbix-release` 8.0 package, config unchanged, backup `/root/backup/zabbix-agent-pre-8.0-20261212-1820`; an agent must not be newer than the server, so upgrade the server first), reached over **netbird** at
 `100.101.19.127:10050` (peer `cis92.cstone.to`) as the host's main agent interface. Templates
 *Linux by Zabbix agent* and *Docker by Zabbix agent 2* (the agent can read the Docker socket).
 2 Docker items are "not supported" (`docker.kernel_mem*.enabled`: fields removed from newer Docker APIs), which is harmless.
