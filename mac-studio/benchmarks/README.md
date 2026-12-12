@@ -8,6 +8,8 @@ Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra,
 
 > **Chat, not coding:** for Hermes-style conversation, Ollama's prompt cache holds as long as the start of the prompt doesn't change. See [Hermes chat: Ollama prompt-cache test](#hermes-chat-ollama-prompt-cache-test--2026-11-08).
 
+> **gpt-oss-120b for plain chat:** failed as a coding agent (round 10) but is fast and correct in ordinary chat, with a habit of over-answering. See [gpt-oss:120b plain chat](#gpt-oss120b-plain-chat--2026-12-12).
+
 ---
 
 ## Summary
@@ -389,6 +391,39 @@ Decode was 43–62 tok/s throughout. Cold prefill is ~305 tok/s, so one full rea
 - **The first message of each conversation is still ~52 s**, and so is any message after Ollama unloads the model (5 idle minutes by default). Chat traffic is bursty, so this cold read is the main cost.
 
 **Verdict:** qwen3.8 on Ollama is viable for Hermes chat only with two changes. First, keep the model loaded with a long `keep_alive`, so conversations rarely start cold. Second, confirm that Hermes keeps the start of its system prompt fixed between turns. Where Hermes puts Honcho memory was not checked (no cluster API access from the Mac). Its Signal group context is appended to the current message, which is the cheap case. Quality against Sonnet (persona, tool use) was not tested. Raw: [`2026-11-08-hermes-chat-cache-ollama.jsonl`](results/2026-11-08-hermes-chat-cache-ollama.jsonl)
+
+---
+
+## gpt-oss:120b plain chat — 2026-12-12
+
+Not a coding round. Round 10 ruled `gpt-oss:120b` out as a `claude-local` driver; this checks whether it is still useful for ordinary chat, as a model picked in Open WebUI (jax's instance on :8081, 0.13.5).
+
+**Setup** ([`chat-test.py`](chat-test.py)): Ollama 0.40.19, `gpt-oss:120b` (GGUF MXFP4, 65 GB, loaded with a 65536 context), streaming `/api/chat` with the model's defaults — the endpoint Open WebUI calls. The test did not go through Open WebUI itself (no login for it), so Open WebUI's own title/tag/follow-up requests are not in these numbers. 10 cases, 12 turns, one run each. `llama-server` was left asleep (~0.5 GB) instead of stopped with `ai-mem big`; a guard watched its RSS and would have aborted the test had it woken.
+
+**Speed:** 74–76 tok/s decode on every turn. The first request loaded the model in 54 s. Once loaded, the first word of the answer arrived in 1–3 s on most turns (6 s at worst): its thinking phase is short, 150–1,500 characters. No slowdown as the conversation grew — the third turn of a conversation, with 2,881 prompt tokens, took 3.7 s in all.
+
+| Case | Output tokens | Wall | Result |
+|---|---|---|---|
+| TCP vs UDP for a non-engineer, one paragraph | 182 | 3 s + load | Good, one clear paragraph |
+| Word problem (3 apples − 1 + 24, give half away) | 225 | 3.3 s | Correct, 13 |
+| 17 × 23 + √1764 | 133 | 2.0 s | Correct, 433 |
+| False premise: "first person to walk on Mars?" | 778 | 10.5 s | Correctly said no one has, then added ~400 words of invented programme history |
+| Summarize an article in exactly three bullets, state the budget | 344 | 4.9 s | Correct: three bullets, $23 million |
+| Email declining a meeting, propose another time | 189 | 2.7 s | Good |
+| macOS one-liner for the 5 largest files | 749 | 10.1 s | Command works (`find … -exec du -h {} + \| sort -hr \| head -n 5`); the explanation mislabels a flag |
+| JSON only: three largest planets | 292 | 4.1 s | Clean JSON, no prose; Saturn's moon count is out of date (83) |
+| Multi-turn 1: "My dog is called Biscuit…" (a statement) | 743 | 10.1 s | 460-word dog-care guide nobody asked for |
+| Multi-turn 2: 10 % weight-loss target | 2,145 | 29.6 s | Correct (16.2 kg), buried in a 1,218-word diet plan |
+| Multi-turn 3: recall name, age in three years | 114 | 3.7 s | Correct (Biscuit, 7) |
+| k3s vs Kubernetes, "about 400 words" | 1,270 | 17.0 s | 674 words, mostly tables; a few wrong specifics (e.g. a "`k3s upgrade` script") |
+
+**Findings:**
+- **Fast and correct on what was asked.** Arithmetic, the word problem, the false premise, the summary, recall across turns and JSON-only output were all right, and the short-answer cases finished in 2–5 s.
+- **It over-answers.** A one-line statement got a 460-word guide and a percentage question got a 1,218-word plan; "about 400 words" came back as 674. Heavy use of tables and emoji. At 75 tok/s this is what makes a turn slow (30 s for the diet plan), not the model.
+- **It invents detail when it elaborates.** The core answers were right, but the long Mars and k3s answers contain confident fabrications. Short answers were reliable; long ones need checking.
+- **Memory is the constraint, as in round 10.** 65 GB loaded: it only fits while `llama-server` is asleep or stopped. If someone wakes the coder (~49 GB) while gpt-oss is loaded, the machine swaps.
+
+**Verdict:** usable as an Open WebUI chat model, unlike its coding result. Worth trying with a system prompt that asks for brief answers and no tables unless requested (not tested), and with a small model set as Open WebUI's task model so titles and tags don't queue behind the 120B. Raw: [`2026-12-12-gptoss-plain-chat.json`](results/2026-12-12-gptoss-plain-chat.json)
 
 ---
 
