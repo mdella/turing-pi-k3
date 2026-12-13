@@ -1,8 +1,8 @@
 diff --git a/terminal_backends/ssh.py b/terminal_backends/ssh.py
-index ffabdd0d75..3ad6079e9d 100644
+index 63a79dd1..5a0018d5 100644
 --- a/terminal_backends/ssh.py
 +++ b/terminal_backends/ssh.py
-@@ -355,7 +355,10 @@ class SSHEnvironment(BaseEnvironment):
+@@ -386,7 +386,10 @@ class SSHEnvironment(BaseEnvironment):
  
      def cleanup(self):
          self.stop_all_processes()
@@ -13,4 +13,4 @@ index ffabdd0d75..3ad6079e9d 100644
 +        if self._sync_manager and os.getenv("TERMINAL_SSH_SYNC_BACK", "0") == "1":
              logger.info("SSH: syncing files from sandbox...")
              self._sync_manager.sync_back()
-         for socket in self._control_sockets():
+         # Kills still in flight may ride the ControlMaster ``-O exit`` closes below: let them land

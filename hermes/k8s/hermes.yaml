@@ -70,9 +70,12 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: gateway
-          image: registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-78fe451d
+          image: registry.geekstyle.net/geekstyle/platform/hermes-image:1.0.3-20261213-ee46aa38
           command: [/opt/hermes/.venv/bin/python, -m, hermes_cli.main, gateway, run]
           env:
+            # 1.0+: no runtime fetches (default catalog plugins such as the Hermes Mobile connector, lazy pip/npm installs).
+            # Everything we use is baked into the image; the tree is read-only anyway.
+            - { name: HERMES_DISABLE_LAZY_INSTALLS, value: "1" }
             # Image default + the sandboxes' Obsidian vault (vault-sync.yaml), so file tools may write notes there.
             - { name: HERMES_WRITE_SAFE_ROOT, value: "/home/ubuntu/.hermes:/workspace:/tmp:/home/sandbox/Documents/Obsidian Vault" }
             # Shared browser (browser.yaml): browser tools attach to hermes-browser over CDP instead of a local Chromium.
@@ -97,8 +100,10 @@ spec:
             - { name: ssh, mountPath: /etc/hermes-ssh, readOnly: true }
             - { name: ssh, mountPath: /home/ubuntu/.ssh/known_hosts, subPath: known_hosts, readOnly: true }
         - name: dashboard
-          image: registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-78fe451d
+          image: registry.geekstyle.net/geekstyle/platform/hermes-image:1.0.3-20261213-ee46aa38
           command: [/opt/hermes/.venv/bin/python, -m, hermes_cli.main, dashboard, --host, 0.0.0.0, --port, "9119", --no-open, --skip-build]
+          env:
+            - { name: HERMES_DISABLE_LAZY_INSTALLS, value: "1" }
           ports: [{ name: dashboard, containerPort: 9119 }]
           readinessProbe:
             tcpSocket: { port: 9119 }

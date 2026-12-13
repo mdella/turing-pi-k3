@@ -20,7 +20,7 @@ the frozen pre-cutover copy kept for `k8s/rollback.sh`. **Do not run `hermes` on
 ## At a glance (k3s)
 | Part | Value |
 |---|---|
-| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:0.23.6-20261204-78fe451d` (upstream v0.23.6 + `patches/`, built from [`image/`](image/), since 2026-12-04); command `hermes` in the container |
+| Hermes | image `registry.geekstyle.net/geekstyle/platform/hermes-image:1.0.3-20261213-ee46aa38` (upstream v1.0.3 + `patches/`, built from [`image/`](image/), since 2026-12-13); command `hermes` in the container |
 | Gateway + dashboard | Deployment `hermes` (containers `gateway`, `dashboard`), 1 replica, Recreate, prefers node2/node3 (runs on node2) |
 | State | PVC `hermes-state` (Longhorn, 20 Gi) mounted at `/home/ubuntu/.hermes` |
 | Persona | `~/.hermes/SOUL.md` (copy: [`SOUL.md`](SOUL.md)); original saved as `SOUL.md.orig` |
@@ -636,6 +636,43 @@ from the same profile queue behind a waiting check.
 Rollout: ledger checked, one restart (about a minute), Signal and api_server connected, socket stayed 0600. Baltar's
 repos server lists both tools; Cheshire's doesn't. How to give another agent decks or a vault:
 [`../runbooks/new-agent.md`](../runbooks/new-agent.md) sections 6 and 7.
+
+## Upgrade 0.23.6 → 1.0.3 (2026-12-13)
+
+Image `hermes-image:1.0.3-20261213-ee46aa38` (hermes-image!13) for the gateway, the dashboard and the three CronJobs
+(allowlist-sync, dm-cost-alert and cheshire-webui-alerts were still on 0.21.6 and 0.22.5).
+
+- **Patches:** both apply to 1.0.3 with the same changed lines. Two hunks needed only context fixes: the Anthropic
+  provider gained `relay_aware_catalog`, and `SSHEnvironment.cleanup()` gained a remote-kill wait. Upstream did not
+  touch the Signal adapter, and 1.0.3 adds no new `claude-haiku-4` defaults.
+- **Honcho plugin:** the 1.0.3 catalog pin `b36280b3` (plugin 1.3.0) with `honcho-ai` 2.11.0. The old pin imported
+  `hermes_state_common`, which 1.0 retires for plugins. 1.3.0 needs Honcho server 3.1.0 or later.
+- **`HERMES_DISABLE_LAZY_INSTALLS=1`** (gateway and dashboard, `k8s/hermes.yaml`). 1.0 installs "default" catalog
+  plugins into every profile at start (currently the Hermes Mobile connector) and offers tool updates. Everything we
+  use is baked into the image. The browser still works; the agent may mention an agent-browser update it can't install.
+- **Dashboard chats run in the gateway** (`dashboard.sessions` now defaults to `gateway`; `legacy` is the old mode).
+  The dashboard starts before the gateway has migrated `state.db` and logs "Session store … is behind this Hermes
+  version". After the first start on a new version, restart only the dashboard container: kill its PID from the
+  gateway container (shared process namespace).
+- **Other 1.0 changes:**
+  - Slash commands: `/reload mcp`, `/reload skills`, `/resume`, `/loop`.
+  - Subagents have no step cap unless `delegation.max_iterations` is set.
+  - v1 webhook signatures are rejected (we use none).
+  - The restart notice still goes to the owner's Signal DM (home channel).
+
+**Rollout:** Longhorn snapshot `hermes-state-pre-1-0-3`, delivery ledger checked (8 delivered, nothing pending), image
+bumped. Downtime was about a minute.
+
+**Verified:**
+- Signal connected with the 5 name-trigger patterns (local patch).
+- GitLab MCP registered 34 tools; all 4 profiles discovered their MCP servers.
+- Cheshire, Luna and Baltar answered through `/p/<profile>/v1`.
+- Honcho received those turns in the cheshire, luna and baltar workspaces.
+- Cheshire's browser worked (`browser_exec` via hermes-browser).
+- All 3 CronJobs ran once on the new image ("changed: nothing", no DM alerts).
+
+**Rollback:** image `0.23.6-20261204-78fe451d` plus snapshot `hermes-state-pre-1-0-3`. The session databases were
+migrated forward (new `sessions.project_id`), so revert the volume as well as the image.
 
 ## k3s migration log (2026-10-11)
 

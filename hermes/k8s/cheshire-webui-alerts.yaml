@@ -55,7 +55,7 @@ spec:
             seccompProfile: { type: RuntimeDefault }
           containers:
             - name: forward
-              image: registry.geekstyle.net/geekstyle/platform/hermes-image:0.22.5-20261104-7c9c8df9
+              image: registry.geekstyle.net/geekstyle/platform/hermes-image:1.0.3-20261213-ee46aa38
               command: [/opt/hermes/.venv/bin/python, -I, /opt/alerts/cheshire-webui-alerts.py]
               env:
                 - { name: CHESHIRE_HOME, value: /data }
