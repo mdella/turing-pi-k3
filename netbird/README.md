@@ -1,6 +1,6 @@
 # NetBird (self-hosted, https://netbird.cstone.com) — remote access to the home cluster
 
-Management 0.82.0 and dashboard 2.96.0 since 2026-11-02 (clients vary; nodes 0.82.0), peer DNS domain `cstone.to` (e.g. `k3-node1.cstone.to`). API automation: service
+Management 0.84.0 and dashboard v2.100.0 (2026-12-12; clients vary), peer DNS domain `cstone.to` (e.g. `k3-node1.cstone.to`). API automation: service
 user **`homelab-automation`** (Admin), token on node1 in `~/.netbird-api` (`NB_API_TOKEN`, `NB_API_URL`), never in git.
 
 
@@ -9,6 +9,24 @@ new images first, stop `netbird-server`, copy the `root_netbird_data` volume plu
 `/root/backup`, then pin the new versions and run `docker compose up -d --no-deps netbird-server dashboard proxy`. Rolling back means
 restoring that copy too, since the upgrade migrates the database. `netbird-server` has a static IP (`172.30.0.3`) so Zabbix's
 `{$NETBIRD.METRICS.IP}` stays valid.
+
+**MCP server (enabled 2026-12-13):** management has a built-in MCP server at `https://netbird.cstone.com/api/mcp`, switched on with
+`NB_MCP_ENABLED=true` in the `environment:` of `netbird-server` in the droplet's compose file. A plain `docker compose restart`
+keeps the old environment, so use `docker compose up -d netbird-server`. Unauthenticated requests get a 401 that points at OAuth metadata. Clients sign in in one of two ways:
+- OAuth 2.1 through the embedded IdP, with scopes `mcp:read` and `mcp:write`. Write is unticked by default on the consent page.
+- A PAT, sent as `Authorization: Token <pat>`.
+
+`NB_MCP_TOOLS` can narrow the tool list (75 tools on 0.84.0, including writes).
+
+Claude Code on node1 connects as service user **`claude-mcp`**, role **auditor**, which makes it read-only:
+- Its PAT expires 2027-12-14 and lives in node1's `~/.netbird-mcp-token` (0600), never in git.
+- Claude Code reads it through `headersHelper` (`~/bin/netbird-mcp-headers`), so the token isn't in `~/.claude.json` or in the environment.
+- Server registered at user scope: `claude mcp add-json --scope user netbird '{"type":"http","url":"https://netbird.cstone.com/api/mcp","headersHelper":"/home/ubuntu/bin/netbird-mcp-headers"}'`.
+
+The write tools still show up in the tool list, but management refuses them with a 403. Tested 2026-12-14:
+- `list_peers` works.
+- `create_group` returns 403.
+- `get_current_user` also returns 403 for auditors.
 
 ## How the house is reached from the road
 
