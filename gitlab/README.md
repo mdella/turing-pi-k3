@@ -15,7 +15,7 @@ need macOS or its GPU, and a Docker runner for fast Linux container jobs (see
 |---|---|
 | URL | `https://scm.geekstyle.net` (public, via Cloudflare) — `gitlab.geekstyle.net` was retired 2026-09-27 |
 | Pages | `pages.geekstyle.net` |
-| Version | `gitlab/gitlab-ce:19.5.9-ce.0` (pinned; 19.5 is a required upgrade stop; 19.5.9 = 13 security fixes + nginx 1.31.9, see the upgrade notes below) |
+| Version | `gitlab/gitlab-ce:19.6.4-ce.0` (pinned; next required upgrade stop is 19.8; 19.6.4 = critical ExifTool fix, see the upgrade notes below) |
 | IP | `192.168.4.201` (shared ingress-nginx) |
 | Git over SSH | `git@git.geekstyle.net:<group>/<project>.git`, port 22 (IPv4: LAN/netbird; IPv6: LAN via `fd00:14::cafe:200`, internet via a port forward). See "Git over SSH" |
 | Default admin | `root` |
@@ -182,7 +182,7 @@ Git over SSH goes to `git.geekstyle.net`, not through Cloudflare (see "Git over 
 | `mac-studio-ci` | shell (no containers) | Mac Studio, `/Users/gitlab-ci/gitlab-runner/`, LaunchDaemon `com.mdella.gitlab-runner-ci`, runs as the non-admin user `gitlab-ci`; **project/group runner for cheshire** | `macos`, `arm64`, `shell`, `metal`, `mac-studio` (`arm64` replaced a wrong `amd64` 2026-10-30) | **no** |
 | `mac-studio-docker` | Docker (Linux arm64 containers) | Mac Studio, `~/gitlab-runner/` (mdella), LaunchDaemon `com.mdella.gitlab-runner`; containers run in mdella's Colima VM | `docker`, `mac-studio-docker` | **no** |
 
-Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.5.9; cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.5.4 (2026-11-27, `mac-runner-upgrade.sh v19.5.4`). Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
+Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.6.4 (runners still 19.5.4 until a 19.6 runner round); cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.5.4 (2026-11-27, `mac-runner-upgrade.sh v19.5.4`). Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
 
 **Mac Studio runners.** Two `gitlab-runner` 19.5.4 processes, one per Unix user:
 
@@ -573,3 +573,22 @@ polls failed during the downtime and resumed on their own. The Mac runners' `con
 pre-upgrade value: their polls are held by Workhorse's long polling and answered 204 there, so Rails doesn't update it.
 Check `/var/log/gitlab/gitlab-workhorse/current` for `jobs/request` by user agent instead (both Macs polling, 204).
 Hermes' GitLab MCP sessions were parked during the downtime and revived on their own.
+
+## Upgrade 19.5.9 → 19.6.4 (2026-12-15, security + minor)
+
+19.6.4 (critical patch release of 2026-12-15) fixes **CVE-2026-151084**: bundled ExifTool 13.20–13.67 evaluates Perl
+from crafted JSON in image metadata, which Workhorse runs on uploaded images (possible code execution). ExifTool goes to
+13.68 and GitLab hardens the arguments it passes. Taking 19.6.4 also covers 19.5.10 / 19.6.3 (30 fixes, two high:
+CVE-2026-109113 protected-branch secrets via MR pipelines, CVE-2026-137111 composite identity on protected refs).
+Went straight to 19.6 instead of 19.5.11: one restart, and 19.5 → 19.6 needs no stop (stops are 19.2, 19.5, 19.8, 19.11).
+
+Pre-checks from the 19.6 upgrade notes: bundled PostgreSQL 17 (17.12); all 61 batched background migrations finished
+or finalized (incl. the 19.5 Duo checkpoint backfill); no custom nginx config, no zero-size buffers or `proxy_ssl_verify`.
+19.6 turns on new default rate limits (blame 400/min, notes create 300/min, members delete 60/min; pipeline variables
+over 10 MiB now fail) — watch for 429s, set a limit to 0 in admin settings if one bites.
+
+Longhorn snapshot `gitlab-pre-19-6-4`; `kubectl diff` clean before the tag change; applied (Recreate). Ready in ~6 min.
+Checks: Rails VERSION 19.6.4, ExifTool 13.68, 12/12 omnibus services up, 0 pending schema migrations (6 new 19.6
+batched migrations running in the background), internal readiness all ok, sign-in 200, registry 401 (expected), Pages
+`luna/docs` and `baltar/docs` 200, no Rails errors after boot, k3s and Mac runners polling (204). nginx stays 1.31.9.
+Runners are now one minor behind (19.5.4), which is allowed; upgrade them in the next round.
