@@ -182,9 +182,9 @@ Git over SSH goes to `git.geekstyle.net`, not through Cloudflare (see "Git over 
 | `mac-studio-ci` | shell (no containers) | Mac Studio, `/Users/gitlab-ci/gitlab-runner/`, LaunchDaemon `com.mdella.gitlab-runner-ci`, runs as the non-admin user `gitlab-ci`; **project/group runner for cheshire** | `macos`, `arm64`, `shell`, `metal`, `mac-studio` (`arm64` replaced a wrong `amd64` 2026-10-30) | **no** |
 | `mac-studio-docker` | Docker (Linux arm64 containers) | Mac Studio, `~/gitlab-runner/` (mdella), LaunchDaemon `com.mdella.gitlab-runner`; containers run in mdella's Colima VM | `docker`, `mac-studio-docker` | **no** |
 
-Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.6.4 (runners still 19.5.4 until a 19.6 runner round); cluster runner 19.5.4 (chart 0.94.4, 2026-11-26); Mac runners 19.5.4 (2026-11-27, `mac-runner-upgrade.sh v19.5.4`). Runner versions are released separately from GitLab: 19.5.4 (2026-11-24) is the newest 19.5 runner.
+Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.6.4; cluster runner 19.6.2 (chart 0.95.2, 2026-12-16); Mac runners: run `mac-runner-upgrade.sh v19.6.2` on the Mac (were 19.5.4, 2026-11-27). Runner versions are released separately from GitLab: 19.6.2 (2026-12-02) is the newest 19.6 runner.
 
-**Mac Studio runners.** Two `gitlab-runner` 19.5.4 processes, one per Unix user:
+**Mac Studio runners.** Two `gitlab-runner` processes, one per Unix user:
 
 - **`mac-studio-ci` (shell) runs as `gitlab-ci`**, a hidden standard user (uid/gid 450, password `*`, no
   login) that is in neither `admin` nor `staff`. `mdella` is an admin, so the original shell runner
