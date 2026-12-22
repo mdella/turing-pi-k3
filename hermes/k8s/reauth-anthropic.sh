@@ -1,5 +1,5 @@
 #!/bin/bash
-# Replace the Anthropic setup token (sk-ant-oat01-…, from `claude setup-token`) that Mickey, Cheshire and Luna share,
+# Replace the Anthropic setup token (sk-ant-oat01-…, from `claude setup-token`) that Mickey, Cheshire, Luna and Glitchy share,
 # then restart the gateway. Symptom it fixes: gateway log "401 … OAuth access token has been revoked".
 # The token is read silently and passed on stdin — never in argv, chat or shell history.
 # Usage (k3-node1): hermes/k8s/reauth-anthropic.sh     FORCE=1 skips the delivery-ledger check before the restart.
@@ -23,11 +23,11 @@ except urllib.error.HTTPError as e:
     if e.code == 401: sys.exit("token rejected: " + msg)
     print("token accepted, but the test call failed (continuing): " + msg)'
 
-# Swap the ANTHROPIC_API_KEY line in all three .env files (atomic rename, permissions kept).
+# Swap the ANTHROPIC_API_KEY line in all four .env files (atomic rename, permissions kept).
 printf '%s' "$TOKEN" | $G python3 -c '
 import os, re, sys, stat, tempfile
 t = sys.stdin.read().strip(); h = os.environ["HERMES_HOME"]
-for f in (h + "/.env", h + "/profiles/cheshire/.env", h + "/profiles/luna/.env"):
+for f in (h + "/.env", h + "/profiles/cheshire/.env", h + "/profiles/luna/.env", h + "/profiles/glitchy/.env"):
     s = open(f).read()
     n, k = re.subn(r"(?m)^ANTHROPIC_API_KEY=.*$", lambda _: "ANTHROPIC_API_KEY=" + t, s)
     if k != 1: sys.exit("%s: expected one ANTHROPIC_API_KEY= line, found %d" % (f, k))

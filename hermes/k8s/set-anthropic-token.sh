@@ -1,6 +1,6 @@
 #!/bin/bash
 # Put an Anthropic setup token (sk-ant-oat01-…, from `claude setup-token`) into ONE Hermes profile's .env — for an
-# agent with its own token (e.g. Baltar). For the token Mickey, Cheshire and Luna share, use reauth-anthropic.sh.
+# agent with its own token (e.g. Baltar). For the token Mickey, Cheshire, Luna and Glitchy share, use reauth-anthropic.sh.
 # The token is read silently and passed on stdin — never in argv, chat or shell history. No gateway restart.
 # Usage (k3-node1, interactive terminal): hermes/k8s/set-anthropic-token.sh <profile>
 set -euo pipefail

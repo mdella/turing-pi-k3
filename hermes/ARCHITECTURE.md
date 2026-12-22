@@ -73,7 +73,7 @@ Nothing below is in git. "PVC" = the `hermes-state` volume (`~/.hermes` inside t
 
 | Secret | Location | Used by / for |
 |---|---|---|
-| Anthropic credential (`ANTHROPIC_API_KEY`, a Claude setup token) | PVC: `.env`, `profiles/cheshire/.env`, `profiles/luna/.env` | Claude for all three profiles. Rotate with [`k8s/reauth-anthropic.sh`](k8s/reauth-anthropic.sh) (updates all three, checks the ledger, restarts). |
+| Anthropic credential (`ANTHROPIC_API_KEY`, a Claude setup token) | PVC: `.env`, `profiles/cheshire/.env`, `profiles/luna/.env`, `profiles/glitchy/.env` | Claude for all four profiles (Baltar has its own). Rotate with [`k8s/reauth-anthropic.sh`](k8s/reauth-anthropic.sh) (updates all three, checks the ledger, restarts). |
 | API server keys (`API_SERVER_KEY`) | PVC: each profile's `.env` | Authenticate the Open WebUI bridges to `/p/<profile>/`. Mirrored in Secrets **`cheshire/cheshire-hermes-api`**, **`luna/luna-hermes-api`** (`HERMES_API_KEY`) for the bridges. |
 | GitLab bot tokens (`GITLAB_CHESHIRE_BOT_TOKEN`, `GITLAB_LUNA_BOT_TOKEN`, `CHESHIRE_*_TOKEN`, `LUNA_*_TOKEN`) | PVC: that profile's `.env` | GitLab MCP / repos MCP as cheshire-bot / luna-bot (scoped bot users, not the owner). |
 | S3 (`HERMES_S3_ACCESS_KEY` / `_SECRET_KEY`) | PVC: Cheshire's and Luna's `.env` | SeaweedFS scoped identities for the S3 MCP. |

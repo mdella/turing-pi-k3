@@ -172,11 +172,11 @@ Risks and rules (read before widening it):
 - **Downloads and screenshots** stay in the pod's temp volume (wiped on restart) or come back to the gateway as tool
   output; nothing is written to the vaults unless the agent does it explicitly.
 
-**Anthropic login (401 "OAuth access token has been revoked").** Mickey, Cheshire and Luna share one Claude
+**Anthropic login (401 "OAuth access token has been revoked").** Mickey, Cheshire, Luna and Glitchy share one Claude
 setup token (`sk-ant-oat01-…`) as `ANTHROPIC_API_KEY` in `~/.hermes/.env` and both profiles' `.env` — not the
 `hermes auth` pool, so `hermes auth add anthropic` doesn't fix it. Make a new one with `claude setup-token` (any machine
 with Claude Code; browser login to the Claude account), then on node1 run
-[`k8s/reauth-anthropic.sh`](k8s/reauth-anthropic.sh): silent prompt, test call, swaps all three, ledger check, restart.
+[`k8s/reauth-anthropic.sh`](k8s/reauth-anthropic.sh): silent prompt, test call, swaps all four, ledger check, restart.
 
 New group → add Mickey on the phone → get its ID with `listGroups` → the allowlist sync picks up groups where the owner
 is admin within 10 min (manual: append to `SIGNAL_GROUP_ALLOWED_USERS` in `~/.hermes/.env`, comma-separated, **no inline
