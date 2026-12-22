@@ -18,7 +18,12 @@ DNS record, Cloudflare Access app.
 ```bash
 kubectl -n hermes exec deploy/hermes -c gateway -- hermes profile create NAME --clone-from luna --no-alias --description "…"
 ```
-> **Warning — clean the clone immediately.** `--clone-from` copies the source's `.env` (Anthropic key, bot tokens,
+Cleaner, used for Glitchy (2026-12-22): `hermes profile create NAME --no-alias --no-credentials --description "…"` makes a
+profile without anyone's secrets or memories. Then copy in only an existing profile's `config.yaml` with the names changed,
+and write a new `SOUL.md`, `.env` and `honcho.json`. The CLI says logins are "shared with the default profile", but the
+gateway answers "No Anthropic credentials found" until the profile's own `.env` has a key (step 5).
+
+> **Warning — if you clone, clean the clone immediately.** `--clone-from` copies the source's `.env` (Anthropic key, bot tokens,
 > publish token), `honcho.json` **including its Honcho key and workspace**, and **`memories/USER.md` + `MEMORY.md`**
 > (what the source agent knows about its people). The running multiplexed gateway serves the new profile at once
 > (no restart). Strip the secrets, empty both memory files, set `honcho.json` workspace/aiPeer/peerName, and replace
@@ -47,16 +52,19 @@ kubectl -n hermes exec deploy/hermes -c gateway -- hermes profile create NAME --
   redirect `https://NAME.geekstyle.net/oauth/oidc/callback`) and "Cloudflare Access (NAME)" (code, POST, redirect
   `https://geekstyle-007.cloudflareaccess.com/cdn-cgi/access/callback`); grant owner + person. Secret `NAME-webui-oidc`.
 - `kubectl apply -f NAME/NAME.yaml`; check the bridge `/v1/models`.
-- **The first Open WebUI login becomes admin: the owner signs in first.** Then copy Luna's settings rows
+- **The first Open WebUI login becomes admin: the owner signs in first.** Before or after that (0.14.0 fills the `config`
+  table at first start), copy Luna's settings rows
   (`openai.api_configs`, `direct.*`, `evaluation.arena.*`, `user.permissions`) into the new `webui.db` and restart.
 - **Background tasks:** also copy the LiteLLM task connection (`openai.api_base_urls`, `openai.api_keys`,
-  `openai.api_configs` entry with prefix `tasks`), `task.model.external = tasks.claude-haiku-5-5` and the hidden model
+  `openai.api_configs` entry with prefix `tasks`), `system_model.external = tasks.claude-haiku-5-5` (called `task.model.external` before Open WebUI 0.14.0) and the hidden model
   row, or titles and follow-ups go through Hermes into Honcho (see `agents/cheshire/README.md` in hermes-config, 2026-12-05).
 
 ## 5. Cloudflare (in this order, so the host is never public without Access)
 IdP "Zitadel (NAME)" (oidc, PKCE, claims `urn:zitadel:iam:org:project:roles`) → Access app (self-hosted, 168h, that IdP
 only, auto-redirect, allow policy with the emails) → tunnel rule before the 404 catch-all → proxied CNAME to
 `<tunnel-id>.cfargotunnel.com`. Check: `https://NAME.geekstyle.net/` → 302 to cloudflareaccess.com.
+Don't look the name up before the record exists: resolvers cache the "no such name" answer. `bin/cf` takes the body as an
+argument, so send the IdP (it holds a client secret) from a script instead.
 
 ## 6. Optional: presentations (deck-harness)
 Worked example: Baltar (2026-12-04). Works without a sandbox: GitLab CI builds the decks.

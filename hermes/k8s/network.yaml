@@ -1,6 +1,6 @@
 # NetworkPolicies for ns hermes.
 ---
-# Gateway + dashboard: API (8642) only from the Luna / Cheshire / Baltar Open WebUI pods; dashboard (9119) only from cloudflared
+# Gateway + dashboard: API (8642) only from the Luna / Cheshire / Baltar / Glitchy Open WebUI pods; dashboard (9119) only from cloudflared
 # (tunnel rule hermes.geekstyle.net -> this Service directly: Cloudflare Access + dashboard OIDC; not on the LAN ingress). Egress open (Anthropic, GitLab, Honcho,
 # S3, signal-cli, sandboxes, Mac Studio relay, web tools).
 apiVersion: networking.k8s.io/v1
@@ -17,6 +17,8 @@ spec:
           podSelector: { matchLabels: { app: cheshire-webui } }
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: baltar } }
           podSelector: { matchLabels: { app: baltar-webui } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: glitchy } }
+          podSelector: { matchLabels: { app: glitchy-webui } }
       ports: [{ port: 8642, protocol: TCP }]
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cloudflared } }

@@ -33,6 +33,7 @@ _Last updated: 2026-11-01_
 | Hermes Agent (Mickey/Cheshire/Luna gateway, signal-cli, sandboxes, render) | hermes | ClusterIP; dashboard https://hermes.geekstyle.net |
 | Luna (Open WebUI → Hermes) | luna | https://luna.geekstyle.net |
 | Baltar (Open WebUI → Hermes, 2026-12-04) | baltar | https://baltar.geekstyle.net |
+| Glitchy (Open WebUI → Hermes, 2026-12-22) | glitchy | https://glitchy.geekstyle.net |
 | Cheshire (Open WebUI → Hermes) | cheshire | https://cheshire.geekstyle.net |
 | Coder | coder | https://coder.geekstyle.net |
 | Paperclip | paperclip | https://paperclip.geekstyle.net |

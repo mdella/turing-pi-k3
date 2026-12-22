@@ -18,7 +18,7 @@ Detailed runbooks and incident notes stay in [`README.md`](README.md); this is t
 | **Render service** `hermes-render` | [`k8s/render.yaml`](k8s/render.yaml) | Headless Chromium behind a small HTTP API for Mermaid/Markdown/HTML → SVG/PNG/PDF (`render_docs`). No egress. |
 | **Mac Studio relay** | `k8s/hermes.yaml` | socat on node1/node3 → the Mac Studio's local models over netbird (`mac-studio.hermes.svc:11434`). |
 | **Timers** (CronJobs) | [`k8s/timers.yaml`](k8s/timers.yaml) | Signal allowlist sync (10 min), DM cost alert (hourly), nightly signal-cli backup (encrypted). |
-| **Front ends** (other namespaces) | `agents/{luna,cheshire,baltar}/` in the private repo `geekstyle/platform/hermes-config` | Open WebUI per person (`luna.`, `cheshire.geekstyle.net`), each with an nginx **bridge** sidecar to the gateway API. |
+| **Front ends** (other namespaces) | `agents/{luna,cheshire,baltar,glitchy}/` in the private repo `geekstyle/platform/hermes-config` | Open WebUI per person (`luna.`, `cheshire.geekstyle.net`), each with an nginx **bridge** sidecar to the gateway API. |
 | **Memory** (other namespace) | [`../honcho/`](../honcho/README.md) | Honcho 3.4.1: per-person long-term memory. Hermes talks to it through the bundled Honcho plugin. |
 
 Image: `registry.geekstyle.net/geekstyle/platform/hermes-image:<version>-<date>-<sha>`, built by GitLab CI from
@@ -148,7 +148,7 @@ All in **`geekstyle/platform/hermes-image`** unless noted.
 - GitLab **`geekstyle/platform/hermes-image`** — images (gateway, sandbox, render, signal-cli), patches, local MCP, timers.
 - GitHub **`turing-pi-k3`** — `hermes/k8s/*.yaml` (everything deployed), `hermes/README.md` (runbooks, incidents,
   upgrade logs), `hermes/shared-browser.md`, `hermes/image/` (mirror of hermes-image), `honcho/`.
-- GitLab **`geekstyle/platform/hermes-config`** (private) — profile files and the front ends `agents/{cheshire,luna,baltar}/`.
+- GitLab **`geekstyle/platform/hermes-config`** (private) — profile files and the front ends `agents/{cheshire,luna,baltar,glitchy}/`.
 - GitLab: each person's private **`geekstyle/members/<user>/vault`** — the Obsidian vaults.
 - Upstream: `nousresearch/hermes-agent` (image) / `NousResearch/hermes-agent` (source); Honcho plugin
   `plastic-labs/honcho` (`hermes-plugin-honcho/`).

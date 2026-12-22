@@ -7,7 +7,7 @@
 [Pre-k3s (node1, rollback only)](#pre-k3s-node1-rollback-only)). The default profile is
 **Sorcerer Mickey**, a personal assistant reachable from **Signal** (DM + group chats); he thinks with
 **Claude Sonnet 5.5** and remembers through the self-hosted **Honcho** (`../honcho/`). The same multiplexed gateway
-also serves the **Cheshire**, **Luna** and **Baltar** profiles to their Open WebUI front ends. Set up 2026-09-24.
+also serves the **Cheshire**, **Luna**, **Baltar** and **Glitchy** profiles to their Open WebUI front ends. Set up 2026-09-24.
 
 > Public repo: phone numbers, the Signal group ID, Signal UUIDs, the Honcho tokens and the Anthropic key are
 > **not** in these notes. They live only in the profiles' `.env`/`honcho.json` on the `hermes-state` volume and in
@@ -433,9 +433,10 @@ use a `providers:` entry to just add a choice.)
 | Cheshire | `cheshire` | owner, 1:1 | https://cheshire.geekstyle.net (`agents/cheshire/`, private) |
 | Luna | `luna` | one person (owner temporarily, while they settle in) | https://luna.geekstyle.net (`agents/luna/`, private) |
 | Baltar | `baltar` | one person (+ owner) | https://baltar.geekstyle.net (`agents/baltar/`, private) |
+| Glitchy | `glitchy` | one person (+ owner) | https://glitchy.geekstyle.net (`agents/glitchy/`, private) |
 
 The dashboard at hermes.geekstyle.net is the admin console only (Access session 12h). Each profile has its own Honcho
-workspace (hermes / cheshire / luna) with a workspace-scoped token, so their long-term memories never mix.
+workspace (hermes / cheshire / luna / baltar / glitchy) with a workspace-scoped token, so their long-term memories never mix.
 
 ## Signal groups: Mickey reads everything, replies only when addressed (2026-10-08)
 
@@ -929,7 +930,7 @@ the `<attached_files>` names are not paths (backups `SOUL.md.bak-20261104-215557
   Before this the volumes had no snapshot schedule at all. Volumes opt in with a label on the Longhorn volume (not in git):
   `kubectl -n longhorn-system label volumes.longhorn.io <pv> recurring-job.longhorn.io/hermes-daily-snapshot=enabled`.
   Snapshots sit on the same replicas, so they cover bad edits, not volume loss (see the S3 TODO in `k3s-cluster-notes.md`).
-- **Profile files in git:** the per-profile `SOUL.md` and `config.yaml` (default/Mickey, cheshire, luna, baltar) and the front ends
-  (`agents/{cheshire,luna,baltar}/`, moved out of this repo 2026-12-05) go to the private scm repo
+- **Profile files in git:** the per-profile `SOUL.md` and `config.yaml` (default/Mickey, cheshire, luna, baltar, glitchy) and the front ends
+  (`agents/{cheshire,luna,baltar,glitchy}/`, moved out of this repo 2026-12-05) go to the private scm repo
   `geekstyle/platform/hermes-config` (not here: they name people, and Mickey's file carries Signal group IDs). `.env` is never committed. `sync.sh` in that repo pulls the live files from the pod and refuses to
   continue if anything secret-looking shows up.
