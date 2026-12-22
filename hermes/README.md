@@ -526,6 +526,21 @@ Cheshire's picker → Opus / Sonnet / Haiku each correct. Patch carried in `patc
 
 **Default models:** Mickey `claude-sonnet-5-5`; Cheshire `claude-opus-5-5` (+ picker); Luna `claude-opus-5-5` (2026-10-09).
 
+## ChatGPT models through a subscription login (2026-12-22)
+
+A profile can also use OpenAI models with a ChatGPT login (Hermes provider `openai-codex`). First use: Cheshire.
+
+1. **Login, per profile:** `hermes -p NAME auth add openai-codex --label LABEL` in the gateway container prints a one-time code
+   (15 minutes). The account's owner enters it at https://auth.openai.com/codex/device; device code login must be on in their
+   ChatGPT security settings. Saved in `profiles/NAME/auth.json`. **Never leave out `-p NAME`:** the default profile's
+   `auth.json` is the fallback for every profile.
+2. **Which models:** the plan decides. The live list comes from `hermes_cli.codex_models.get_codex_model_ids(token)`.
+3. **Open WebUI:** a bare model id goes to the profile's own provider (Anthropic answers 404), so each model needs a `model`
+   row with params `{"custom_params": {"provider": "openai-codex"}}`, plus its id in `openai.api_configs` → `"0"` →
+   `model_ids`. Back up `webui.db`, then restart that front end. No gateway restart.
+
+Every message to these models counts against that ChatGPT account's limits, whoever sends it.
+
 ## Upgrade 0.21.6 → 0.22.5 (2026-10-27)
 
 Image `hermes-image:0.22.5-20261027-05572d55` (hermes-image !7). Upstream 0.22 is a large rewrite (about 620 PRs in
