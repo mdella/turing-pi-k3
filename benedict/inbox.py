@@ -10,7 +10,8 @@ What counts as Benedict's inbox (as benedict-bot):
   - issues/MRs benedict-bot authored, is assigned to or reviewing, or has commented on ("watched"),
     while open or closed/merged less than 3 days ago.
 A message is new if someone other than benedict-bot wrote it after the last processed one. Each message carries
-`trusted` (author in BENEDICT_TRUSTED) so the reader can decide what to act on.
+`trusted` (author in BENEDICT_TRUSTED) so the reader can decide what to act on; `help_desk` marks items in an agent's
+private help desk (help_desk.py), where easy questions may be answered without asking the owner first.
 
 Used by the session-scoped 10-minute watcher in Claude Code. State: ~/.local/state/benedict/.
 Token: ~/.gitlab-benedict-bot (0600), never printed. Repo: turing-pi-k3/benedict/.
@@ -150,7 +151,7 @@ def main():
                 m["trusted"] = m["author"] in TRUSTED
             work.append({"key": k, "type": kind, "project_id": o["project_id"], "iid": o["iid"],
                          "title": o["title"], "state": o["state"], "url": o["web_url"],
-                         "labels": o.get("labels", []), "why": sorted(it["why"]), "messages": msgs,
+                         "labels": o.get("labels", []), "help_desk": "/help-desk/" in o["web_url"], "why": sorted(it["why"]), "messages": msgs,
                          "todo_ids": [t["id"] for t in todos if (t.get("target") or {}).get("iid") == o["iid"]
                                       and (t.get("target") or {}).get("project_id") == o["project_id"]]})
     if work:

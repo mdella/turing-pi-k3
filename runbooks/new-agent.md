@@ -44,6 +44,11 @@ gateway answers "No Anthropic credentials found" until the profile's own `.env` 
 - Public group `NAME` + project `NAME/docs` (Pages public) seeded from `NAME/publish/site/`; project access token
   (Maintainer, api) → Secret `NAME-publish` (`GITLAB_TOKEN`, `MCP_TOKEN`); `kubectl apply -k NAME/publish`.
 - Deliver tokens by piping the runner's output straight into the `.env` and Secrets; never print them.
+- **Help desk (standard, 2026-12-22):** `benedict/help_desk.py --group geekstyle/members/USER --agent NAME ...` creates
+  the private `help-desk` project and adds `AGENTS.md` to the group's repos. Add the "Asking for help" section to
+  `SOUL.md` (copy it from another profile in hermes-config). Test: the agent quotes the help desk README's heading.
+- Scheduled jobs that save files need `mcp-repos` in the profile's `cron` toolset. A tool that publishes goes in
+  `api_server` only, with its own token, so scheduled jobs can't publish. Turn Pages off in the person's private repos.
 
 ## 4. Front end
 - In hermes-config, copy `agents/luna/luna.yaml` and `agents/luna/publish/` to `agents/NAME/` and rename (note `sed` with `*` skips `.gitlab-ci.yml`).
