@@ -592,3 +592,10 @@ Checks: Rails VERSION 19.6.4, ExifTool 13.68, 12/12 omnibus services up, 0 pendi
 batched migrations running in the background), internal readiness all ok, sign-in 200, registry 401 (expected), Pages
 `luna/docs` and `baltar/docs` 200, no Rails errors after boot, k3s and Mac runners polling (204). nginx stays 1.31.9.
 Runners are now one minor behind (19.5.4), which is allowed; upgrade them in the next round.
+
+## Second runner for agent-written jobs (2026-12-22)
+
+Jobs on the cluster runner have no network limits, so scripts that an agent writes and nobody watches run on their own runner:
+namespace `glitchy-jobs`, Helm release `glitchy-runner`, same chart and image as the cluster runner, a project runner locked to
+one project. Job pods may reach DNS, GitLab and the IPv4 internet, not the LAN or the cluster. **Upgrade both releases together.**
+Values and details: `agents/glitchy/jobs/` in the private repo `geekstyle/platform/hermes-config`.
