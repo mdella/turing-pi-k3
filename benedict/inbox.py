@@ -13,7 +13,7 @@ A message is new if someone other than benedict-bot wrote it after the last proc
 `trusted` (author in BENEDICT_TRUSTED) so the reader can decide what to act on; `help_desk` marks items in an agent's
 private help desk (help_desk.py), where easy questions may be answered without asking the owner first.
 
-Used by the session-scoped 10-minute watcher in Claude Code. State: ~/.local/state/benedict/.
+Used by watch.sh, the quiet 10-minute watcher in Claude Code. State: ~/.local/state/benedict/.
 Token: ~/.gitlab-benedict-bot (0600), never printed. Repo: turing-pi-k3/benedict/.
 """
 import datetime as dt

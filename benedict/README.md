@@ -39,5 +39,6 @@ Session jobs end with the session and expire after 30 days.
 and mdella in `geekstyle/members/*` without asking first, provided changes go through a branch and an MR labelled
 `for:human:mdella`. No merging, no admin/permission/secret changes, nothing outside GitLab; report what was done. The
 session's 10-minute check did this; everything outside that scope still goes to the owner. Still session-scoped:
-no unattended worker. The check was restarted 2026-12-22 for the help desks; to start it in a new session, see
+no unattended worker. The check was restarted 2026-12-22 for the help desks; since 2026-12-24 it runs as
+[`watch.sh`](watch.sh), which stays silent until there is a message. To start it in a new session, see
 [`watch-prompt.md`](watch-prompt.md).
