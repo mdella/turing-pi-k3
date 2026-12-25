@@ -73,6 +73,8 @@ spec:
               value: "true"
             - name: WEBUI_URL
               value: https://chat.geekstyle.net
+            - name: CORS_ALLOW_ORIGIN   # default * lets sibling sites read chats
+              value: https://chat.geekstyle.net
             - name: ENABLE_OAUTH_SIGNUP
               value: "true"
             - name: OAUTH_MERGE_ACCOUNTS_BY_EMAIL

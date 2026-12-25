@@ -57,6 +57,7 @@ gateway answers "No Anthropic credentials found" until the profile's own `.env` 
   redirect `https://NAME.geekstyle.net/oauth/oidc/callback`) and "Cloudflare Access (NAME)" (code, POST, redirect
   `https://geekstyle-007.cloudflareaccess.com/cdn-cgi/access/callback`); grant owner + person. Secret `NAME-webui-oidc`.
 - `kubectl apply -f NAME/NAME.yaml`; check the bridge `/v1/models`.
+- Set `CORS_ALLOW_ORIGIN` to the instance's own `https://` address. The default `*` lets a page on any sibling subdomain read chats.
 - **The first Open WebUI login becomes admin: the owner signs in first.** Before or after that (0.14.0 fills the `config`
   table at first start), copy Luna's settings rows
   (`openai.api_configs`, `direct.*`, `evaluation.arena.*`, `user.permissions`) into the new `webui.db` and restart.
