@@ -182,7 +182,7 @@ Git over SSH goes to `git.geekstyle.net`, not through Cloudflare (see "Git over 
 | `mac-studio-ci` | shell (no containers) | Mac Studio, `/Users/gitlab-ci/gitlab-runner/`, LaunchDaemon `com.mdella.gitlab-runner-ci`, runs as the non-admin user `gitlab-ci`; **project/group runner for cheshire** | `macos`, `arm64`, `shell`, `metal`, `mac-studio` (`arm64` replaced a wrong `amd64` 2026-10-30) | **no** |
 | `mac-studio-docker` | Docker (Linux arm64 containers) | Mac Studio, `~/gitlab-runner/` (mdella), LaunchDaemon `com.mdella.gitlab-runner`; containers run in mdella's Colima VM | `docker`, `mac-studio-docker` | **no** |
 
-Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.6.4; cluster runner 19.6.2 (chart 0.95.2, 2026-12-16); Mac runners: run `mac-runner-upgrade.sh v19.6.2` on the Mac (were 19.5.4, 2026-11-27). Runner versions are released separately from GitLab: 19.6.2 (2026-12-02) is the newest 19.6 runner.
+Keep each runner's minor version equal to GitLab's (never newer) and upgrade runners with GitLab. GitLab 19.6.4; cluster runners 19.6.3 (chart 0.95.3, 2026-12-26); Mac Studio runners 19.6.3 (2026-12-26, `mac-runner-upgrade.sh v19.6.3`). Runner versions are released separately from GitLab: 19.6.3 (2026-12-16) is the newest 19.6 runner.
 
 **Mac Studio runners.** Two `gitlab-runner` processes, one per Unix user:
 
@@ -599,3 +599,11 @@ Jobs on the cluster runner have no network limits, so scripts that an agent writ
 namespace `glitchy-jobs`, Helm release `glitchy-runner`, same chart and image as the cluster runner, a project runner locked to
 one project. Job pods may reach DNS, GitLab and the IPv4 internet, not the LAN or the cluster. **Upgrade both releases together.**
 Values and details: `agents/glitchy/jobs/` in the private repo `geekstyle/platform/hermes-config`.
+
+## Runners → 19.6.3 (2026-12-26)
+
+All four runners moved to 19.6.3, the newest 19.6 patch release (GitLab is 19.6.4; runner 19.7.0 / chart 0.96.0 waits for GitLab 19.7).
+
+- **Mac Studio** (`mac-studio-docker`, `mac-studio-ci`): 19.5.4 → 19.6.3 with `bash mac-runner-upgrade.sh v19.6.3`; sha256 ok, both restarted by their LaunchDaemons, `gitlab-runner verify` valid. Old binaries kept as `gitlab-runner.19.5.4`.
+- **Cluster** (`gitlab-runner` in `gitlab`, `glitchy-runner` in `glitchy-jobs`): chart 0.95.2 → 0.95.3, image `alpine-v19.6.3` pinned by digest in `gitlab-runner-values.yaml`. `helm upgrade … --version 0.95.3 --reset-then-reuse-values -f gitlab-runner-values.yaml` for the cluster runner; the same for `glitchy-runner` with `--set-string image.tag=<same tag@digest>`. Both rolled out, `verify` valid. The `glitchy-runner` values file in `hermes-config` (`agents/glitchy/jobs/`) still names 19.6.2 and needs the same tag.
+- GitLab shows all four online on 19.6.3. The Mac mini runner (`mdella-mac-mini-macos-arm64`) is on 19.5.6 and is upgraded on that machine.
