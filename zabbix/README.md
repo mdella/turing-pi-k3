@@ -1,13 +1,32 @@
 # Zabbix (Mac Studio)
 
-Zabbix **8.0** server (the owner upgraded it from 7.4 by 2026-12-12) runs on the Mac Studio in jax's Docker Desktop. The web UI and API are at
-**https://192.168.4.248:8500** (LAN; nginx in front, self-signed cert; the netbird IP doesn't answer on 8500).
+Zabbix **8.0** server (the owner upgraded it from 7.4 by 2026-12-12) runs on the Mac Studio in jax's Docker Desktop. The web UI and API
+(nginx in front, HTTPS only, self-signed cert) are at:
+
+- **https://192.168.4.101:8500** from the cluster LAN, through the forwarder on k3-node1 (below);
+- **https://100.101.193.15:8500** directly over NetBird.
+
+The Mac's own LAN address, `192.168.4.248`, does not answer from k3-node1 (checked 2026-12-26).
+
 The Mac's own agent is `zabbix_agentd` (Homebrew, user jax) reporting to `127.0.0.1:10051`.
 Alerts: action "Report problems to Zabbix administrators" → Gmail media (users jax, mdella).
 
 | Folder | What |
 |---|---|
 | [`netbird/`](netbird/) | NetBird server monitoring (droplet `netbird.cstone.com`): agent, templates, NetBird health checks, client-side check from the Mac, dashboard |
+
+## Forwarder on k3-node1
+`/etc/systemd/system/zabbix-forward.service` runs `socat`, which passes `192.168.4.101:8500` to the Mac over NetBird:
+```ini
+ExecStart=/usr/bin/socat -d TCP-LISTEN:8500,fork,reuseaddr,bind=192.168.4.101 TCP:100.101.193.15:8500
+```
+Keep `ExecStart` on **one line**. It was split in two until 2026-12-26, so `socat` got one address and the service
+restarted every 5 s ("exactly 2 addresses required"). The service shows as running even when NetBird or the Mac is
+down, so test the page itself (expect 200):
+```bash
+curl -sk -o /dev/null -w '%{http_code}\n' \
+  https://192.168.4.101:8500/
+```
 
 ## API access for the scripts
 The scripts read an API token from `~/.config/zabbix/api-token` (mode 600) and never print it. Create one in the
