@@ -41,7 +41,7 @@ spec:
         # Clears a stale gateway lock whose holder pod no longer exists (openclaw-discord.md 9.8).
         # Never fails: on any doubt it leaves the lock alone and exits 0.
         - name: lock-recover
-          image: ghcr.io/openclaw/openclaw:2026.11.6@sha256:65e229536a2698f0ab211c8a3d1c5c8e2685d19379d153e95f93ff76f22779cf
+          image: ghcr.io/openclaw/openclaw:2026.11.35@sha256:99129decfcf140ddd6436473cf4900e741be8abde81417b5cdef07b183483352
           imagePullPolicy: IfNotPresent
           command: ["node", "/scripts/lock-recover.mjs"]
           securityContext:
@@ -83,7 +83,7 @@ spec:
       containers:
         - name: openclaw
           # pinned (tag + digest); bump deliberately (also in lock-recover above) and run `openclaw doctor --fix` after each jump
-          image: ghcr.io/openclaw/openclaw:2026.11.6@sha256:65e229536a2698f0ab211c8a3d1c5c8e2685d19379d153e95f93ff76f22779cf
+          image: ghcr.io/openclaw/openclaw:2026.11.35@sha256:99129decfcf140ddd6436473cf4900e741be8abde81417b5cdef07b183483352
           imagePullPolicy: IfNotPresent
           # Same as the image's entrypoint + cmd, with the lock check first. Here it can only clear a lock left by a
           # previous container of this same pod (no API token in this container).

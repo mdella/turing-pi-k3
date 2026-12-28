@@ -299,7 +299,7 @@ spec:
       containers:
         - name: openclaw
           # pinned (tag + digest); bump deliberately and run `openclaw doctor --fix` after each jump
-          image: ghcr.io/openclaw/openclaw:2026.11.6@sha256:65e229536a2698f0ab211c8a3d1c5c8e2685d19379d153e95f93ff76f22779cf
+          image: ghcr.io/openclaw/openclaw:2026.11.35@sha256:99129decfcf140ddd6436473cf4900e741be8abde81417b5cdef07b183483352
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -617,7 +617,7 @@ This creates daily snapshots at 2:00 AM and retains the last 7 days. For offsite
 
 ### 9.5 Update Policy
 
-**Pinned since 2026-11-21** to `2026.11.6` (tag + digest, `imagePullPolicy: IfNotPresent`) after `:latest` broke it a second time (Section 9.6). Before that the deployment used `:latest` with `Always`, so any rollout restart or pod reschedule pulled the newest version. On this cluster, `:latest` silently jumped from 2026.2.25 to 2026.9.x on a reschedule and broke the stored config (see Section 8.3). For a more controlled update policy, consider:
+**Pinned since 2026-11-21**, to `2026.11.35` since 2026-12-28 and `2026.11.6` before that (tag + digest, `imagePullPolicy: IfNotPresent`) after `:latest` broke it a second time (Section 9.6). Before that the deployment used `:latest` with `Always`, so any rollout restart or pod reschedule pulled the newest version. On this cluster, `:latest` silently jumped from 2026.2.25 to 2026.9.x on a reschedule and broke the stored config (see Section 8.3). For a more controlled update policy, consider:
 
 - **Pin to a specific version tag** (done) and update deliberately: bump the core image **and** the npm-installed Discord plugin (`openclaw plugins update discord`) to the same version, then run `openclaw doctor --fix`
 
@@ -876,13 +876,24 @@ All OpenClaw configuration, conversation history, and installed skills are store
 
 ### 12.2 Updating OpenClaw
 
-OpenClaw publishes new versions frequently (roughly daily, using CalVer like v2026.2.23). To update:
+The image is pinned (tag + digest), so a restart does **not** update it. We follow **`extended-stable`**: a release line from
+an earlier month that still gets security and reliability fixes, instead of the near-daily `latest`. The current version
+is in `npm view openclaw dist-tags`; the `extended-stable` image tag can lag behind it, so use the numbered tag.
 
-```bash
-# Pull the latest image and restart
-kubectl rollout restart deployment/openclaw -n openclaw
-```
-Since the deployment uses image: ghcr.io/openclaw/openclaw:latest with the default imagePullPolicy, a rollout restart will pull the newest image. To pin to a specific version, replace :latest with the version tag (e.g., :2026.2.23).
+1. Test the new image in a throwaway pod **without** the PVC or `openclaw-secrets`: entrypoint, and that
+   `lock-recover.mjs` still understands `recover-lock --json` (9.8). Delete the pod.
+2. Copy `openclaw.json` to node1 (`~/openclaw-backups/`, 0600, contains secrets, never in this repo).
+3. Scale to 0, wait for the pod to go, then take a Longhorn snapshot of `openclaw-data`.
+4. Change tag and digest **in both containers** of `openclaw/deployment.yaml` and apply it.
+5. Wait for `[discord] ... bot check resolved` in the log, then run `openclaw channels status`. Compare `openclaw.json`
+   with the copy.
+
+**To go back**, restore the snapshot together with the old image. The old image alone may refuse data that the new version
+has migrated.
+
+**2026-12-28, 2026.11.6 → 2026.11.35:** offline about 11 min (18:43 to 18:54 UTC), of which about 2 min was the image
+download on a node that didn't have it. The Discord and Brave plugins updated themselves to 2026.11.35 at first start, and
+`openclaw.json` was unchanged. Snapshot: `openclaw-data-pre-2026-11-35`.
 
 ### 12.3 Viewing Logs
 
