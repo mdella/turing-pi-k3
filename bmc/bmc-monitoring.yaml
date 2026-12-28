@@ -49,10 +49,11 @@ spec:
             summary: "Turing Pi network port {{ $labels.port }} has no link"
             description: "ge0 and ge1 are the board's two outside ports. A node port only counts while that node is powered on."
         - alert: BmcRestarted
-          expr: bmcd_uptime_seconds{job="turingpi-bmc"} < 900
+          # resets() also catches a restart after which the BMC was unreachable for more than 15 min
+          expr: bmcd_uptime_seconds{job="turingpi-bmc"} < 900 or resets(bmcd_uptime_seconds{job="turingpi-bmc"}[1h]) > 0
           labels: { severity: critical }
           annotations:
-            summary: "Turing Pi BMC restarted in the last 15 minutes"
+            summary: "Turing Pi BMC restarted in the last hour"
             description: "A BMC restart cuts the network to all nodes for about 20 s. Run the 'after' steps in network/README.md: nodes Ready, Longhorn healthy, OpenClaw up. Clears by itself."
         - alert: BmcMetricsDown
           expr: up{job="turingpi-bmc"} == 0 or absent(up{job="turingpi-bmc"})

@@ -21,13 +21,14 @@ checked checksums and package contents, not reviewed the source.
 
 | What | Version | Notes |
 |---|---|---|
-| BMC firmware | **2.59.0**, built 2026-12-06 | read with `tpi info`; newest stable is 2.69.0 |
+| BMC firmware | **2.69.0** since 2026-12-28 | was 2.59.0, kept on the board as the rollback version |
 | `tpi` | **3.4.0** on all four nodes | from the fork; replaces 1.0.7 on node1 |
 
 - By the fork's README, upstream `tpi` 1.0.7 **can't change anything** on this firmware (bmcd 2.49.0 and later refuse
   it). It can still read, for example `tpi info`.
-- `tpi ssh-key` needs bmcd 2.56.0 and `tpi tls acme` needs 2.57.0. Firmware 2.59.0 has bmcd 2.52.0, so neither works yet.
-- Firmware 2.59.0 accepts TLS 1.3 only.
+- `tpi ssh-key` needs bmcd 2.56.0 and `tpi tls acme` needs 2.57.0. Firmware 2.69.0 has bmcd 2.57.0, so both should work
+  (not tried yet).
+- Firmware 2.59.0 and later accept TLS 1.3 only.
 
 ## Installing `tpi`
 
@@ -76,10 +77,35 @@ Port 9110 is plain HTTP without a login, and serves only metrics. Alerts go to D
 |---|---|
 | `BmcOverheating` | above 75 °C for 10 min (normal is about 50 °C) |
 | `BmcPortDown` | an outside port, or the port of a powered-on node, has no link for 3 min |
-| `BmcRestarted` | the BMC started less than 15 min ago; expected during a firmware upgrade |
+| `BmcRestarted` | the BMC restarted in the last hour; expected during a firmware upgrade |
 | `BmcMetricsDown` | no answer for 10 min, so the other three are blind |
 
 `bmcd_node_power_on_seconds` restarts with the BMC, so it does not show how long a node has really been on.
+
+## The BMC's address: keep it fixed for now
+
+The BMC has a **static** address, `192.168.1.223/24`, gateway and DNS `192.168.1.1`, since 2026-12-28. Don't put it back
+on DHCP until [BMC-Firmware#312](https://github.com/excavador-turing/BMC-Firmware/issues/312) is fixed.
+
+- **Why:** on DHCP, `br0` asks for its address before the board's VLAN rules are set. For a few seconds both uplinks are
+  in one flat bridge, so the DHCP server on VLAN 14 can answer first. The BMC then holds a `192.168.5.x` address on the
+  house LAN and can't be reached until that lease ends (30 min).
+- **What it did:** the first try at 2.69.0 (2026-12-28 06:08 UTC) couldn't reach its gateway within 60 s, so the BMC went
+  back to 2.59.0, which then got the wrong address as well. With the static address the update passed first time (18:25 UTC).
+- **Any restart** on DHCP can hit this, not only an update. If the BMC disappears after one, look for its MAC in the Kea
+  leases for VLAN 14. Leave the board's power alone: the nodes keep running.
+
+Changing the address (the new one must be confirmed, or the BMC puts the old one back):
+
+```bash
+tpi network address apply --host 192.168.1.223 \
+  --static 192.168.1.223/24 \
+  --gateway 192.168.1.1 --dns 192.168.1.1 \
+  --window 300
+tpi network address confirm --host 192.168.1.223 <token>
+```
+
+The default window is 30 s and 300 is the longest. For DHCP, use `--dhcp` in place of the address, gateway and DNS.
 
 ## Upgrading the firmware
 
@@ -96,4 +122,5 @@ It took OpenClaw down for two days on 2026-11-19, and again on 2026-12-07.
    The metric `bmcd_firmware_update_staged` turns to 1. `tpi firmware unstage` cancels it.
 3. Do the checklist's "before" steps, then `tpi reboot --host 192.168.1.223`. This is the moment the network drops.
 4. The new image runs on trial, and the BMC goes back to the old one by itself if its checks fail. Confirm the version
-   with `tpi info`, then do the checklist's "after" steps and update the version table above.
+   with `tpi info`, then do the checklist's "after" steps and update the version table above. The checks and their results
+   are in `/mnt/overlay/postupdate.log` on the BMC; a line with `FAILED` says why an image was refused.

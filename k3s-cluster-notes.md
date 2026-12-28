@@ -131,7 +131,7 @@ Nodes get SLAAC global addresses from the OPNsense LAN (Starlink-delegated /64, 
 ## k3-node2 rebuild — failed NVMe replaced (2026-09-26)
 
 Rebuilt unattended from node1 over the BMC; runbook for any future node rebuild:
-- **BMC** Turing Pi 2.5.1, fw **2.59.0** (**community fork** excavador-turing/BMC-Firmware, not Turing Pi's; API 1.1, built 2026-12-06; read 2026-12-28; was 2.3.4 before the 2026-11-19 upgrade; details in `bmc/README.md`) at `192.168.1.223` (`turingpi.local`). (change the factory login if not done).
+- **BMC** Turing Pi 2.5.1, fw **2.69.0** since 2026-12-28, **static address** until BMC-Firmware#312 is fixed (**community fork** excavador-turing/BMC-Firmware, not Turing Pi's; API 1.1, 2.59.0 before that; 2.3.4 before the 2026-11-19 upgrade; details in `bmc/README.md`) at `192.168.1.223` (`turingpi.local`). (change the factory login if not done).
   - node1 reaches the BMC through OPNsense (works as of 2026-12-28). It couldn't in 2026-09 (asymmetric path → pf drops after handshake); the workaround then was a temporary on-link address on node1:
     `sudo ip addr add 192.168.1.250/32 dev eth0; sudo ip route add 192.168.1.223/32 dev eth0 src 192.168.1.250` (remove afterwards).
   - `tpi` **3.4.0** on all four nodes since 2026-12-28 (same fork; 1.0.7 can't change anything on this firmware). Install, certificate pin and script logins: `bmc/README.md`. Use `--password-file`, not `TPI_PASSWORD=…`.
