@@ -1,0 +1,63 @@
+# Prometheus scrape and alerts for the Turing Pi BMC (community firmware). 2026-12-28.
+# Apply: kubectl apply -f bmc-monitoring.yaml
+# The BMC serves metrics on its own plain-HTTP port, 9110. That port serves nothing else, so no login is needed.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: turingpi-bmc
+  namespace: monitoring
+  labels: { release: monitoring }
+spec:
+  staticConfigs:
+    - targets: ["192.168.1.223:9110"]
+  scrapeInterval: 30s
+  scrapeTimeout: 10s
+  relabelings:
+    # The dashboard looks for this job name.
+    - targetLabel: job
+      replacement: turingpi-bmc
+    - targetLabel: instance
+      replacement: turingpi
+---
+# Alertmanager sends only severity=critical to Discord, so every alert here is critical.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: turingpi-bmc
+  namespace: monitoring
+  labels: { release: monitoring }
+spec:
+  groups:
+    - name: turingpi-bmc
+      rules:
+        - alert: BmcOverheating
+          expr: bmcd_temperature_celsius{job="turingpi-bmc"} > 75
+          for: 10m
+          labels: { severity: critical }
+          annotations:
+            summary: "Turing Pi BMC is at {{ $value | printf \"%.0f\" }} °C"
+            description: "Normal is about 50 °C. Check the board's fan and airflow."
+        - alert: BmcPortDown
+          expr: |
+            (bmcd_switch_port_link{job="turingpi-bmc", kind="uplink"} == 0)
+            or on (port)
+            (bmcd_switch_port_link{job="turingpi-bmc", kind="node"} == 0
+              and on (port) label_replace(bmcd_node_power_state{job="turingpi-bmc"} == 1, "port", "$1", "node", "(.*)"))
+          for: 3m
+          labels: { severity: critical }
+          annotations:
+            summary: "Turing Pi network port {{ $labels.port }} has no link"
+            description: "ge0 and ge1 are the board's two outside ports. A node port only counts while that node is powered on."
+        - alert: BmcRestarted
+          expr: bmcd_uptime_seconds{job="turingpi-bmc"} < 900
+          labels: { severity: critical }
+          annotations:
+            summary: "Turing Pi BMC restarted in the last 15 minutes"
+            description: "A BMC restart cuts the network to all nodes for about 20 s. Run the 'after' steps in network/README.md: nodes Ready, Longhorn healthy, OpenClaw up. Clears by itself."
+        - alert: BmcMetricsDown
+          expr: up{job="turingpi-bmc"} == 0 or absent(up{job="turingpi-bmc"})
+          for: 10m
+          labels: { severity: critical }
+          annotations:
+            summary: "Turing Pi BMC has not answered for 10 minutes"
+            description: "The other BMC alerts can't work until it does. Nodes may be fine: check https://192.168.1.223 and the route through OPNsense."

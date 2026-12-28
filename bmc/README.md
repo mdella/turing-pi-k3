@@ -63,14 +63,37 @@ answers.
 `tpi` asks for the login. Scripts should use `--password-file` (mode 600) or `--password-stdin`, never `--password` or
 `TPI_PASSWORD=…` on the command line. If the BMC still has the factory login, change it.
 
+## Monitoring (since 2026-12-28)
+
+| File | What |
+|---|---|
+| `bmc-monitoring.yaml` | Prometheus scrape of `http://192.168.1.223:9110/metrics` (30 s) and four alerts |
+| `grafana-dashboard-bmc.yaml` | The project's own Grafana dashboard, "Turing Pi 2 BMC", from release 2.69.0 |
+
+Port 9110 is plain HTTP without a login, and serves only metrics. Alerts go to Discord:
+
+| Alert | When |
+|---|---|
+| `BmcOverheating` | above 75 °C for 10 min (normal is about 50 °C) |
+| `BmcPortDown` | an outside port, or the port of a powered-on node, has no link for 3 min |
+| `BmcRestarted` | the BMC started less than 15 min ago; expected during a firmware upgrade |
+| `BmcMetricsDown` | no answer for 10 min, so the other three are blind |
+
+`bmcd_node_power_on_seconds` restarts with the BMC, so it does not show how long a node has really been on.
+
 ## Upgrading the firmware
 
 **A BMC upgrade or reboot can cut the network to all four nodes for about 20 seconds**, because it resets the onboard
 switch. Follow the checklist in [`network/README.md`](../network/README.md) ("BMC firmware upgrade / reboot checklist").
-It took OpenClaw down for two days on 2026-11-19, and probably again on 2026-12-07.
+It took OpenClaw down for two days on 2026-11-19, and again on 2026-12-07.
 
 1. Read the [changelog](https://github.com/excavador-turing/BMC-Firmware/blob/HEAD/CHANGELOG.md) from the running version
    to the new one.
-2. Download the `.tpu` file and its `.sha256` from the release, and compare the checksum.
-3. Do the checklist's "before" steps, then upgrade from the BMC web page.
-4. Do the "after" steps, check that no node is in USB **Flash** mode, and update the version table above.
+2. Stage it. The BMC downloads the image and checks it; nothing restarts yet:
+   ```bash
+   tpi firmware install v2.69.0 --host 192.168.1.223
+   ```
+   The metric `bmcd_firmware_update_staged` turns to 1. `tpi firmware unstage` cancels it.
+3. Do the checklist's "before" steps, then `tpi reboot --host 192.168.1.223`. This is the moment the network drops.
+4. The new image runs on trial, and the BMC goes back to the old one by itself if its checks fail. Confirm the version
+   with `tpi info`, then do the checklist's "after" steps and update the version table above.

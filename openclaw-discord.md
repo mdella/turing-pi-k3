@@ -675,8 +675,8 @@ which no longer existed (`holder 7 at openclaw-7f5f5df88d-lprds/pid-ns …, last
 
 **Cause:** on 2026-12-07 the nodes' eth0 links went down twice, at 14:14:07 and 14:15:40 UTC. Each time the link was down
 about 18 s, came up, dropped again for 2 s, then came back. This is the pattern of a Turing Pi BMC reboot resetting the
-onboard switch (see `network/README`). The trigger was not confirmed, but it was probably another BMC firmware upgrade:
-the BMC runs 2.59.0, built 2026-12-06 19:30 UTC, and this is the only drop of that pattern on node1 since then.
+onboard switch (see `network/README`). The trigger was a BMC firmware upgrade: the BMC's
+own metrics (`bmcd_firmware_last_promotion_timestamp_seconds`) put its last upgrade, to 2.59.0, at 14:16:15 UTC.
 - etcd lost its leader and k3s exited on all three servers ("leaderelection lost"). systemd restarted it within about
   25 s.
 - The openclaw pod on node2 (`…-lprds`, gone at about 14:15) was replaced by `…-b756d` on node3 at 14:17 without a clean
