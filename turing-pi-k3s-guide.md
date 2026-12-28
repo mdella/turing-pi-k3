@@ -129,6 +129,8 @@ Once flashing completes, the node will automatically reboot into the freshly ins
 
 If you prefer the command line, you can use the tpi tool from another machine or SSH into the BMC directly. This is useful for scripting the flash process across all four nodes. An SD card must be installed in the BMC for this method.
 
+On the community firmware this cluster runs, `tpi` on another machine must be the matching community version. See [`bmc/README.md`](bmc/README.md).
+
 ```bash
 # Copy the image to the BMC's SD card
 scp ubuntu-24.04-preinstalled-server-arm64-turing-rk1.img.xz \

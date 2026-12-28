@@ -32,6 +32,7 @@ Beyond the core cluster infrastructure, this repository also documents real work
 | [AI Services](ai-services/) | `ai-services/` | Coding LLM stack — Ollama + RKLLaMA (NPU) on k3-node4, LiteLLM proxy at `ai.geekstyle.net`, LibreTranslate at `translate.geekstyle.net`; benchmarked on Rockchip ARM64 |
 | [Mac Studio](mac-studio/README.md) | `mac-studio/` | Local AI host (M3 Ultra, 96 GB) — Ollama + llama-server LLMs, ComfyUI image generation, and the local coding-model benchmark results |
 | [Paperclip](paperclip/README.md) | `paperclip/` | AI-agent control plane (org chart, tickets, budgets, heartbeats); single pod on k3-node3, Claude subscription auth |
+| [Turing Pi BMC and tpi](bmc/README.md) | `bmc/` | Board firmware and `tpi` CLI, both from a community fork: versions, install, certificate pin, upgrade steps |
 | [Cloudflare Tunnel](cloudflare/README.md) | `cloudflare/` | Public exposure without NAT: tunnel `k3s-geekstyle` (cloudflared ×2), Cloudflare Access in front of admin apps |
 | [Zitadel](zitadel/README.md) | `zitadel/` | Identity provider at `auth.geekstyle.net` (Google federated); SSO for GitLab, Grafana, Open WebUI, OpenBao, Coder |
 | [External Secrets](external-secrets/) | `external-secrets/` | External Secrets Operator syncing `secret/k8s/*` from OpenBao (ClusterSecretStore `openbao`) |

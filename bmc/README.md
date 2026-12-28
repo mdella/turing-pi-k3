@@ -1,0 +1,76 @@
+# Turing Pi BMC: firmware and the `tpi` tool
+
+The BMC is the small management computer on the Turing Pi 2.5.1 board. It switches node power, flashes the nodes, gives
+serial consoles and runs the onboard switch. Web page: `https://192.168.1.223`.
+
+## Which project the software comes from
+
+Both the firmware and `tpi` come from a **community fork**, not from Turing Pi:
+
+| | Community fork (in use) | Turing Pi (upstream) |
+|---|---|---|
+| Firmware | [excavador-turing/BMC-Firmware](https://github.com/excavador-turing/BMC-Firmware) | [turing-machines/BMC-Firmware](https://github.com/turing-machines/BMC-Firmware), last release 2.1.0 (2025-02-05) |
+| `tpi` | [excavador-turing/tpi](https://github.com/excavador-turing/tpi) | [turing-machines/tpi](https://github.com/turing-machines/tpi), last release 1.0.7 (2024-11-04) |
+| Docs | [turingpi.xyz](https://turingpi.xyz/guides/) | [docs.turingpi.com](https://docs.turingpi.com/) |
+
+The fork started in September 2026, has few maintainers and releases often. Its firmware controls power and disks for
+every node, so read the changelog before each upgrade and don't install a release on the day it comes out. We have
+checked checksums and package contents, not reviewed the source.
+
+## Versions (2026-12-28)
+
+| What | Version | Notes |
+|---|---|---|
+| BMC firmware | **2.59.0**, built 2026-12-06 | read with `tpi info`; newest stable is 2.69.0 |
+| `tpi` | **3.4.0** on all four nodes | from the fork; replaces 1.0.7 on node1 |
+
+- By the fork's README, upstream `tpi` 1.0.7 **can't change anything** on this firmware (bmcd 2.49.0 and later refuse
+  it). It can still read, for example `tpi info`.
+- `tpi ssh-key` needs bmcd 2.56.0 and `tpi tls acme` needs 2.57.0. Firmware 2.59.0 has bmcd 2.52.0, so neither works yet.
+- Firmware 2.59.0 accepts TLS 1.3 only.
+
+## Installing `tpi`
+
+The nodes get it from Ansible (tag `tpi`, pinned version and checksum). By hand, on any arm64 Debian or Ubuntu machine:
+
+```bash
+R=https://github.com/excavador-turing/tpi
+curl -fLO $R/releases/download/v3.4.0/tpi-3.4.0-aarch64-linux.deb
+sha256sum tpi-3.4.0-aarch64-linux.deb
+sudo dpkg -i tpi-3.4.0-aarch64-linux.deb
+```
+
+Expected SHA-256: `5531da4d2409d039e6409d9f39ec2b841cbb4cc9a4600e283a73f5c69bc765b2`. The fork has no apt repository, so
+`apt upgrade` won't update it. The `tpi` packages on crates.io, the AUR and `firmware.turingpi.com` are upstream's.
+
+To go back, install upstream's 1.0.7 package with `dpkg -i`.
+
+## First connection: approve the certificate
+
+Since 2.0.0 `tpi` checks the BMC's certificate, and the BMC's is self-signed. Do this once per user on each machine:
+
+1. Run `tpi info --host 192.168.1.223`. It refuses and prints a SHA-256 fingerprint.
+2. Compare it with the BMC web page, **Security → Certificates**. Don't trust the refusal message alone.
+3. If they match:
+
+```bash
+tpi info --host 192.168.1.223 --pin <fingerprint>
+```
+
+The board's key is then remembered in `~/.cache/tpi/pins`. Don't use `--insecure`: it hands the password to whatever
+answers.
+
+`tpi` asks for the login. Scripts should use `--password-file` (mode 600) or `--password-stdin`, never `--password` or
+`TPI_PASSWORD=…` on the command line. If the BMC still has the factory login, change it.
+
+## Upgrading the firmware
+
+**A BMC upgrade or reboot can cut the network to all four nodes for about 20 seconds**, because it resets the onboard
+switch. Follow the checklist in [`network/README.md`](../network/README.md) ("BMC firmware upgrade / reboot checklist").
+It took OpenClaw down for two days on 2026-11-19, and probably again on 2026-12-07.
+
+1. Read the [changelog](https://github.com/excavador-turing/BMC-Firmware/blob/HEAD/CHANGELOG.md) from the running version
+   to the new one.
+2. Download the `.tpu` file and its `.sha256` from the release, and compare the checksum.
+3. Do the checklist's "before" steps, then upgrade from the BMC web page.
+4. Do the "after" steps, check that no node is in USB **Flash** mode, and update the version table above.

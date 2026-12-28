@@ -131,10 +131,10 @@ Nodes get SLAAC global addresses from the OPNsense LAN (Starlink-delegated /64, 
 ## k3-node2 rebuild — failed NVMe replaced (2026-09-26)
 
 Rebuilt unattended from node1 over the BMC; runbook for any future node rebuild:
-- **BMC** Turing Pi 2.5.1, fw **2.59.0** (API 1.1, built 2026-12-06; read with `tpi info` 2026-12-28; was 2.3.4 before the 2026-11-19 upgrade) at `192.168.1.223` (`turingpi.local`). (change the factory login if not done).
-  - node1 can't talk to the BMC through OPNsense (asymmetric path → pf drops after handshake). Workaround: temporary on-link address on node1:
+- **BMC** Turing Pi 2.5.1, fw **2.59.0** (**community fork** excavador-turing/BMC-Firmware, not Turing Pi's; API 1.1, built 2026-12-06; read 2026-12-28; was 2.3.4 before the 2026-11-19 upgrade; details in `bmc/README.md`) at `192.168.1.223` (`turingpi.local`). (change the factory login if not done).
+  - node1 reaches the BMC through OPNsense (works as of 2026-12-28). It couldn't in 2026-09 (asymmetric path → pf drops after handshake); the workaround then was a temporary on-link address on node1:
     `sudo ip addr add 192.168.1.250/32 dev eth0; sudo ip route add 192.168.1.223/32 dev eth0 src 192.168.1.250` (remove afterwards).
-  - `tpi` 1.0.7 on node1: `TPI_HOSTNAME=192.168.1.223 TPI_USERNAME=root TPI_PASSWORD=… tpi …` (without creds it hangs on an interactive prompt).
+  - `tpi` **3.4.0** on all four nodes since 2026-12-28 (same fork; 1.0.7 can't change anything on this firmware). Install, certificate pin and script logins: `bmc/README.md`. Use `--password-file`, not `TPI_PASSWORD=…`.
   - **Gotcha:** after `tpi flash` the node's USB stays in **Flash** mode → it sits in maskrom and never boots (node2 had been stuck like this). Fix: `tpi usb device -n 2`, then power off/on.
 - **Image:** Joshua-Riek ubuntu-rockchip **v2.4.0** `ubuntu-24.04-preinstalled-server-arm64-turing-rk1.img.xz` (same u-boot/kernel as the other nodes). Pre-seeded the image's `CIDATA` (cloud-init NoCloud) partition before flashing: hostname, static netplan (MAC match `06:8f:86:bd:ec:28` → eth0, 192.168.4.102/22 + fd00::102, **no** `::/0 via fd00::1`), user keys only (no password SSH, NOPASSWD sudo, random console password kept on node1 `~/node2-rebuild/console-password`), sshd hardening, k8s modules/sysctl, multipath blacklist, registries.yaml, /etc/hosts. Files kept in `~/node2-rebuild/` on node1.
   - RK1 MAC = SLAAC EUI-64 host ID with the U/L bit flipped (node2 `::48f:86ff:febd:ec28` → `06:8f:86:bd:ec:28`).

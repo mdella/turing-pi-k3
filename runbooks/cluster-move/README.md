@@ -42,8 +42,7 @@ the backups.
 
 Do it **after the move with all four node slots powered off**, before step 3:
 - A BMC upgrade reboots the BMC, and the BMC owns slot power, so nothing should be running when it does.
-- It doesn't need the cluster, and node1 can't reach the BMC directly anyway (asymmetric path through OPNsense, see
-  `k3s-cluster-notes.md`).
+- It doesn't need the cluster. Firmware source and versions: `bmc/README.md`.
 
 Steps:
 1. Back up the BMC settings.
