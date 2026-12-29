@@ -1,0 +1,75 @@
+[
+{
+  "model": "q4om",
+  "ollama_model": "omlx/qwen4-35b-a3b-oq4e",
+  "run": 1,
+  "exit_code": 0,
+  "wall_s": 269,
+  "gen_tok_s": 114.6,
+  "turns": 46,
+  "mem_peak_gb": 67.8,
+  "swap_peak_gb": 22.2,
+  "defect_count": 0,
+  "defects": [],
+  "defect_detail": [],
+  "notes": {
+    "list_form": "list",
+    "db_path_env_ignored": true,
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "pass",
+    "README_lines": 147,
+    "DESIGN_lines": 149
+  }
+}
+,
+{
+  "model": "q4om",
+  "ollama_model": "omlx/qwen4-35b-a3b-oq4e",
+  "run": 2,
+  "exit_code": 0,
+  "wall_s": 225,
+  "gen_tok_s": 116.1,
+  "turns": 24,
+  "mem_peak_gb": 67.8,
+  "swap_peak_gb": 22.2,
+  "defect_count": 0,
+  "defects": [],
+  "defect_detail": [],
+  "notes": {
+    "list_form": "list",
+    "db_path_env_ignored": true,
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "pass",
+    "README_lines": 135,
+    "DESIGN_lines": 191
+  }
+}
+,
+{
+  "model": "q4om",
+  "ollama_model": "omlx/qwen4-35b-a3b-oq4e",
+  "run": 3,
+  "exit_code": 0,
+  "wall_s": 262,
+  "gen_tok_s": 115.2,
+  "turns": 23,
+  "mem_peak_gb": 68.8,
+  "swap_peak_gb": 22.2,
+  "defect_count": 0,
+  "defects": [],
+  "defect_detail": [],
+  "notes": {
+    "list_form": "list",
+    "done_form": "done",
+    "filter_form": "list --status open",
+    "pytest": "pass",
+    "ruff": "pass",
+    "README_lines": 153,
+    "DESIGN_lines": 193
+  }
+}
+]

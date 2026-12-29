@@ -28,6 +28,13 @@
       "chat_template_kwargs": {
         "reasoning_effort": "medium"
       }
+    },
+    "Qwen4-35B-A3B-oQ4e-mtp": {
+      "model_alias": "qwen4-35b-a3b-oq4e",
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0.0
     }
   }
 }

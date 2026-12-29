@@ -147,9 +147,18 @@ RESULTS="$HERE/comparison-results.json"
 # Question: does either upgrade change speed, and does Ollama 0.40 still
 # re-prefill the whole context every Claude Code turn?
 # Round 10 list: gpoom:omlx/gpt-oss-120b-mxfp4 gpoc:gpt-oss:120b (oMLX copy archived)
+#
+# 2026-12-29 (round 12): Qwen4-35B-A3B (2026-12-03; 35B MoE, 3B active, plus a
+# 20B n-gram embedding and an MTP head; hybrid linear + sparse attention, 1M
+# context). oMLX 0.8.9 (was 0.7.3): mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+# (mixed ~4.8 bpw, 35.2 GB), alias qwen4-35b-a3b-oq4e, the model card's
+# thinking-mode sampling (temp 1.0, top_p 0.95, top_k 20, min_p 0) and its
+# default reasoning effort (high). Ollama side waits for the daemon to be
+# restarted on 0.40.26 (0.40.19 cannot load Qwen4); add
+# "q4c:qwen4:35b-a3b-nvfp4" then.
+# Round 11 list: q38om7:omlx/qwen3.8-27b-nvfp4 q38c40:qwen3.8:27b
 MODELS=(
-  "q38om7:omlx/qwen3.8-27b-nvfp4"
-  "q38c40:qwen3.8:27b"
+  "q4om:omlx/qwen4-35b-a3b-oq4e"
 )
 OMLX_URL="${OMLX_URL:-http://127.0.0.1:8000}"
 
