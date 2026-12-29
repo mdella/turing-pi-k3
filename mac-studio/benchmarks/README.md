@@ -2,7 +2,7 @@
 
 Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra, 96 GB unified)? Every round below gives Claude Code, pointed at a local model through `claude-local` (Claude Code → Ollama `/v1/messages`), the same autonomous build task and then checks what it produced.
 
-**Current answer:** `qwen3.6:27b` is still the most reliable model (1 defective build in 11 scored runs on Ollama, 0 in 3 on oMLX). `qwen3-coder-next` (80B-A3B MoE) also passed and is ~2.5× faster; it is the model now served full-time by `llama-server` on :8080. The strongest new candidate is **`Qwen-AgentWorld-35B-A3B`** (round 6): fast builds (5.7 min mean, ~56 tok/s, 22 GB) and 8 of 9 clean on Ollama — one build crashed on a corrupt data file. Served by **oMLX** instead of Ollama (round 7), the same model built ~30 % faster (3.9 min, ~89 tok/s) but 1 of 3 builds was defective, too few runs to tell the engines apart on quality. **`qwen3.8` 27B** failed on Ollama (8 of 9 scored builds defective, mostly timeouts) but built **3 of 3 clean on oMLX** (round 9; 2 of 3 in round 11 after upgrading both engines) — same nvfp4 weights, and Ollama decodes faster; it loses because it re-processes the whole conversation every turn. **`gpt-oss-120b`** (round 10) went 0 for 6 on both engines: on oMLX it finished fast but shipped packages that don't install and skipped the docs; on Ollama it hit the same re-processing problem and timed out. **`Qwen4-35B-A3B`** (round 12, 2026-12-29) is the new front-runner: on oMLX 0.8.9 it built 3 of 3 clean in 4.2 min each at ~115 tok/s, with full test suites and both docs; it has not been run on Ollama yet. Everything else tested either failed the build or ran out the clock.
+**Current answer:** `qwen3.6:27b` is still the most reliable model (1 defective build in 11 scored runs on Ollama, 0 in 3 on oMLX). `qwen3-coder-next` (80B-A3B MoE) also passed and is ~2.5× faster; it is the model now served full-time by `llama-server` on :8080. The strongest new candidate is **`Qwen-AgentWorld-35B-A3B`** (round 6): fast builds (5.7 min mean, ~56 tok/s, 22 GB) and 8 of 9 clean on Ollama — one build crashed on a corrupt data file. Served by **oMLX** instead of Ollama (round 7), the same model built ~30 % faster (3.9 min, ~89 tok/s) but 1 of 3 builds was defective, too few runs to tell the engines apart on quality. **`qwen3.8` 27B** failed on Ollama (8 of 9 scored builds defective, mostly timeouts) but built **3 of 3 clean on oMLX** (round 9; 2 of 3 in round 11 after upgrading both engines) — same nvfp4 weights, and Ollama decodes faster; it loses because it re-processes the whole conversation every turn. **`gpt-oss-120b`** (round 10) went 0 for 6 on both engines: on oMLX it finished fast but shipped packages that don't install and skipped the docs; on Ollama it hit the same re-processing problem and timed out. **`Qwen4-35B-A3B`** (round 12, 2026-12-29) is the new front-runner: on oMLX 0.8.9 it built 3 of 3 clean in 4.2 min each at ~115 tok/s, with full test suites and both docs, and on Ollama 0.40.26 it also built 3 of 3 clean (5.7 min mean) with none of the per-turn re-reading that sank qwen3.8 and gpt-oss there. Everything else tested either failed the build or ran out the clock.
 
 > `qwen3.6:27b` was removed from Ollama on 2026-09-23 and re-pulled on 2026-10-15 for round 8, so `claude-local`'s default works again.
 
@@ -24,7 +24,8 @@ Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra,
 | `qwen3.6:27b-mlx` | MLX | 1 | 1 | timeout | n/a | Correct build, but too slow — hit the 30-min cap at 71 turns. |
 | `Qwen3.8-27B-nvfp4` (oMLX) | MLX nvfp4, 16 GB | 6 (+1 void) | 1 | 23.4 min | ~32 | Rounds 9 + 11. 5/6 clean (the defect: a timeout one ruff error short), but slow: ~2.5× qwen3.6's build time on the same engine. |
 | `qwen3.8:27b` (Ollama MLX) | MLX nvfp4 (tagged `-mlx` until Sep) | 9 (+2 unscored) | 8 | 29.5 min | ~45–55 ‡ | Round 4 2/3, rounds 9 and 11 3/3 each (0.34.3 and 0.40.15) — all defects are timeouts. Cache reuse stops at ~20 K tokens, so it re-reads the rest every turn. |
-| `Qwen4-35B-A3B-oQ4e-mtp` (oMLX 0.8.9) | MLX oQ4e (~4.8 bpw), 35B-A3B MoE + 20B n-gram table, 35 GB | 3 | **0** | **4.2 min** | ~115 | Round 12. 3/3 clean, the fastest decode measured here, 36–46 tests per build. Strongest candidate; Ollama side not yet run. |
+| `Qwen4-35B-A3B-oQ4e-mtp` (oMLX 0.8.9) | MLX oQ4e (~4.8 bpw), 35B-A3B MoE + 20B n-gram table, 35 GB | 3 | **0** | **4.2 min** | ~115 | Round 12. 3/3 clean, the fastest decode measured here, 36–46 tests per build. Strongest candidate. |
+| `qwen4:35b-a3b-nvfp4` (Ollama 0.40.26) | MLX nvfp4, 36 GB | 3 | **0** | 5.7 min | ~109 § | Round 12. 3/3 clean too, and Ollama's prompt cache holds for this model (99 % reused). One build took 10.4 min writing 123 tests. |
 | `gpt-oss-120b-mxfp4-bf16` (oMLX) | MLX MXFP4 experts + bf16, 116.8B MoE (~5.1B active), 65 GB | 3 | **3** | 12.4 min | ~58 | Round 10. Fast, but sloppy: 2 builds' packages don't install (no `[build-system]`), no build wrote DESIGN.md, 6–7 tests each. |
 | `gpt-oss:120b` (Ollama) | GGUF MXFP4, 65 GB | 3 | **3** | timeout | ~49 | Round 10. ~60 s per turn for ~100 output tokens — re-prefills ~45 K tokens every turn. 32–36 turns in 30 min. |
 | `qwen3.8:27b` (GGUF, deleted) | GGUF Q4_K_M | 3 | **3** | timeout | 15.7 | Reasons instead of acting (8 turns/build). |
@@ -33,6 +34,7 @@ Which local model can actually drive a coding agent on the Mac Studio (M3 Ultra,
 
 † Round 1 was scored by independently re-running the model's own tests + ruff + a doc check, not by the black-box acceptance test used from round 2 on.
 ‡ Direct-benchmark decode (rounds 9 and 11); its builds timed out, so there are no in-build numbers.
+§ Output tokens divided by wall time for the whole build (the harness gets no decode samples from Ollama 0.40), so it understates decode speed.
 
 ---
 
@@ -369,13 +371,17 @@ oMLX's one defect is a timeout one ruff error short of clean; with round 9 that 
 
 ---
 
-## Round 12 — 2026-12-29: Qwen4-35B-A3B on oMLX 0.8.9
+## Round 12 — 2026-12-29: Qwen4-35B-A3B, oMLX 0.8.9 vs Ollama 0.40.26
 
 Alibaba's Qwen4-35B-A3B (2026-12-03): a 35B mixture-of-experts model with 3B active per token, plus a 20B n-gram embedding table and an MTP (multi-token prediction) head — 56.8B stored weights in all. Hybrid linear + sparse attention, 1M-token native context, image input, Apache 2.0.
 
 **Setup.** oMLX upgraded 0.7.3 → **0.8.9** (release wheel, sha256 checked; Qwen4 needs the 0.8 line). Model [`mlx-community/Qwen4-35B-A3B-oQ4e-mtp`](https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp): mixed-precision ~4.8 bits/weight, 35.2 GB on disk, 33 GB loaded with the n-gram table in memory. Alias `qwen4-35b-a3b-oq4e`; the model card's thinking-mode sampling (temp 1.0, top_p 0.95, top_k 20, min_p 0) and its default reasoning effort (high). Tool calling and a mid-conversation system reminder passed a smoke test through `/v1/messages` first. Harness tag `q4om`, 3 builds.
 
-Two differences from rounds 7–11: `llama-server` was left asleep (~0.5 GB) instead of stopped, and there is **no Ollama side** — the daemon was still running 0.40.19, which cannot load Qwen4 (`unknown pre-tokenizer type: 'qwen4'`; support came in 0.40.21). The 0.40.26 binary is installed and takes effect at the next daemon restart.
+**Ollama side.** The daemon was on 0.40.19 when the oMLX builds ran, which cannot load Qwen4 (`unknown pre-tokenizer type: 'qwen4'`; support came in 0.40.21). After a restart on **0.40.26** the same day: [`qwen4:35b-a3b-nvfp4`](https://ollama.com/library/qwen4) (Ollama's MLX engine, 36 GB, library sampling = the same values, thinking default high), harness tag `q4c`, 3 builds. It loaded at 24.6 GB for a single short request and stood at 42 GB after the builds.
+
+One difference from rounds 7–11: `llama-server` was left asleep (~0.5 GB) instead of stopped.
+
+**oMLX:**
 
 | Build | Wall | Turns | Output tokens | Decode | Prompt tokens from cache | Tests | Defects |
 |---|---|---|---|---|---|---|---|
@@ -384,15 +390,29 @@ Two differences from rounds 7–11: `llama-server` was left asleep (~0.5 GB) ins
 | 3 | 262 s | 23 | 28,080 | 115.2 tok/s | 96 % | 36 | 0 |
 | **Mean** | **252 s (4.2 min)** | 31 | | **115.3 tok/s** | | | **0 / 3** |
 
+**Ollama:**
+
+| Build | Wall | Turns | Output tokens | Output tok/s over the build | Tests | Defects |
+|---|---|---|---|---|---|---|
+| 1 | 624 s | 99 | 67,658 | 109.7 | 123 | 0 |
+| 2 | 176 s | 47 | 18,693 | 108.5 | 40 | 0 |
+| 3 | 230 s | 52 | 24,824 | 109.4 | 44 | 0 |
+| **Mean** | **343 s (5.7 min)** | 66 | | | | **0 / 3** |
+
+Ollama's builds also passed with no defects. Build 1 was not stuck: it kept working for 99 turns and wrote 123 tests and the longest docs of the round (README 217 lines, DESIGN.md 283). Ollama's `prefix_cache` log for the three builds: 174 requests, 8.29 M prompt tokens, **99.3 % matched from cache**, and no request over 20 K tokens fell below 80 %. Peak system memory 71.6–74.6 GB.
+
 All three passed the acceptance test with no defects: pytest and ruff clean, README (135–153 lines) and DESIGN.md (149–193 lines) written, `taskcli --help` runs from the installed package. Uncached prefill ran at ~1,400–1,500 tok/s and took 12–25 s per build; the rest of the wall time is decode. Peak system memory 67.8–68.8 GB (the machine started each build at ~66 GB used with the model loaded), swap flat.
 
 **Findings:**
 - **Best result of any round.** 3/3 clean at 4.2 min is on par with AgentWorld on oMLX for speed (3.9 min) without that round's defect, and ~2× faster than qwen3.6 on the same engine (9.3 min).
 - **Fastest decode measured here**: ~115 tok/s in the agent loop, ~140 tok/s in plain chat (below), against ~89 for AgentWorld oQ4 and ~33 for qwen3.6 on oMLX.
 - **It works in few, large steps**: 23–46 turns and ~25–28 K output tokens per build, where gpt-oss needed 63–103 turns.
-- **Three builds is a small sample**, and they ran on one engine. qwen3.6 also went 0/3 on oMLX before its record on Ollama picked up a defect.
+- **6 of 6 clean across both engines.** The first model to pass every build on oMLX and on Ollama in the same round.
+- **Ollama's re-read problem does not affect Qwen4.** Rounds 9–11 had Ollama re-processing the whole conversation every turn for qwen3.8 and gpt-oss; here 99 % of prompt tokens came from cache, so Ollama is a usable engine for this model with Claude Code. Whether that is the model's architecture or the 0.40.26 engine was not separated.
+- **Engines are close on speed.** Output over wall time was ~109 tok/s on Ollama against ~102–109 on oMLX computed the same way; the difference in mean wall time (5.7 vs 4.2 min) is build 1's extra work, not a slower engine. Builds 2 and 3 on Ollama (176 s, 230 s) were as fast as oMLX's.
+- **Three builds per engine is a small sample**, and run length varies a lot (23–99 turns).
 
-**Next:** restart the Ollama daemon on 0.40.26 and run `qwen4:35b-a3b-nvfp4` (MLX, 36 GB) as the Ollama side, to see whether Ollama's per-turn re-read (rounds 9–11) affects this architecture too. Raw: [`2026-12-29-qwen4-omlx089.json`](results/2026-12-29-qwen4-omlx089.json)
+Raw: [`2026-12-29-qwen4-omlx089.json`](results/2026-12-29-qwen4-omlx089.json), [`2026-12-29-qwen4-ollama04026.json`](results/2026-12-29-qwen4-ollama04026.json)
 
 ### Plain chat, same day
 
@@ -403,7 +423,10 @@ The 12-turn plain-chat test from the [gpt-oss section](#gpt-oss120b-plain-chat--
 - **Length discipline, where gpt-oss failed:** "about 400 words" came back as 423 (gpt-oss 674); a one-line statement about a dog got 67 words and a clarifying question (gpt-oss: a 460-word care guide); the weight question got 282 words (gpt-oss 1,218).
 - **Minor misses:** "JSON only" came inside a code fence; the shell one-liner (`du -ah ~ | sort -hr | head -5`) counts directories as well as files, with the files-only form given as a note.
 
-Raw: [`2026-12-29-qwen4-omlx-plain-chat.json`](results/2026-12-29-qwen4-omlx-plain-chat.json)
+
+On **Ollama** (`qwen4:35b-a3b-nvfp4`, `/api/chat`) the same test gave the same quality — every answer correct, no slip on the Mars question, 427 words for "about 400" — at 85–148 tok/s (the first four turns ran at 85–90, the rest at 110–148).
+
+Raw: [`2026-12-29-qwen4-omlx-plain-chat.json`](results/2026-12-29-qwen4-omlx-plain-chat.json), [`2026-12-29-qwen4-ollama-plain-chat.json`](results/2026-12-29-qwen4-ollama-plain-chat.json)
 
 ---
 
