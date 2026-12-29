@@ -169,7 +169,8 @@ Installed models (10 tags, 9 distinct, as of 2026-11-02, ~298 GB):
 | `agentworld:35b-a3b-q4km` | 22 GB | 34.7B Q4_K_M (qwen35moe) | coding-agent candidate (benchmarks rounds 6–7); `hf.co/unsloth/Qwen-AgentWorld-35B-A3B-GGUF:UD-Q4_K_M` is a second tag on the same blob (removing it frees nothing) |
 | `huihui_ai/qwen3-vl-abliterated:30b` | 20 GB | 31.1B Q4_K_M (qwen3vl) | **vision** + thinking (88 tok/s) |
 | `qwen3.8:27b` | 18 GB | 27.8B nvfp4 (MLX engine) | Hermes' `default_model` |
-| `qwen3.6:27b` | 18 GB | 27.3B Q4_K_M | `claude-local` default (re-pulled 2026-10-15) |
+| `qwen4:35b-a3b-nvfp4` | 36 GB | 35B-A3B MoE, MLX nvfp4 | `claude-local` default since 2026-12-29 (needs Ollama ≥ 0.40.21) |
+| `qwen3.6:27b` | 18 GB | 27.3B Q4_K_M | previous `claude-local` default, kept as fallback (re-pulled 2026-10-15) |
 | `medgemma:27b` | 17 GB | 27.4B Q4_K_M (gemma3) | **official current MedGemma, multimodal (Text+Image)**, 30 tok/s |
 
 Removed 2026-10-28 (~137 GB): `qwen3-coder-next:q4_K_M` (52 GB) and `qwen3-coder-next:q8_0` (85 GB). The coder is served only by **llama-server :8080** now (its own GGUF in `/Users/Shared/llama-models/`, see below); anything asking Ollama for those tags gets "model not found".
