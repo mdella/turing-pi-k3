@@ -82,7 +82,7 @@ Port 9110 is plain HTTP without a login, and serves only metrics. Alerts go to D
 
 `bmcd_node_power_on_seconds` restarts with the BMC, so it does not show how long a node has really been on.
 
-## The BMC's address: keep it fixed for now
+## The BMC's address
 
 The BMC is on **DHCP** again since 2026-12-31; OPNsense reserves `192.168.1.223` for it. From 2026-12-28 until then it had
 the same address as a static one. On firmware **older than 2.71.1**, don't use DHCP
