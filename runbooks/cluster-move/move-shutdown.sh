@@ -44,6 +44,7 @@ off 4; off 3
 [ -n "${DRY:-}" ] && exit 0      # DRY=<file>: only validate the pods against the API server
 gone 4; gone 3; off 2; gone 2
 [ "$(slot_is 1)" = On ] || slot 1 on   # node1 has to start by itself
+if [ "${HOLD:-0}" = 1 ]; then hold && exit 75; fi
 [ -e "$ONLINE" ] && { echo "$(date +%H:%M:%S) == mains power is back: node1 stays on"; exit 75; }
 echo "$(date +%H:%M:%S) == powering off k3-node1 (this session ends here)"
 sync; sudo systemctl poweroff

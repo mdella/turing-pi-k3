@@ -6,13 +6,19 @@ For a power outage or any planned full stop. Run on **k3-node1**.
 |---|---|
 | `power-down.sh` | Everything in one go: backups, services, nodes 4+3, node 2, node 1. Asks first (`--yes` skips). `--minutes N` = battery time left; under 12 it skips the database dumps and goes on after a failed check. |
 | `power-on.sh` | Runs by itself when node1 starts (`cluster-power-on.service`), and only if `power-down.sh` left `~/cluster-move/armed`. Starts node2, node3, node4 through the BMC, then `move-restore.sh`. `--now` undoes a power-down that stopped halfway. |
-| `power-event.sh battery N` / `online` | For a UPS notice. Waits 2 min for the mains to return (less if under 14 min are left), then runs `power-down.sh`. |
+| `power-event.sh battery N` / `online` / `low` | For a UPS notice. `battery` waits 2 min for the mains to return (less if under 14 min are left), then runs `power-down.sh`. `low` switches node1 off too. |
 | `tests/simulate.sh` | Tests all of the above against a fake BMC and cluster, in about 30 s. Run it after every change. |
 
 **How the slots behave.** The BMC has no power-on policy per node. It stores the last on/off command for each slot and
 restores that when mains power returns (`cold boot: restoring persisted power state` in its log). So the scripts switch
 slots 2-4 off once their OS has stopped, and always leave slot 1 on. `tpi power on` during the restore makes a slot
 start by itself again.
+
+**node1 as the monitor.** With `--minutes` (so after a UPS notice) or `--hold`, node1 stays on after nodes 2-4 are off,
+with Kubernetes stopped and its disks quiet. When the mains has been back for a minute it restores the cluster. On
+`power-event.sh low` it switches itself off; if the battery ends first, it restores at its next start. Until the UPS can
+send notices, `MAINS_HOST=<address>` does the same job: any device with an address that is *not* on the UPS. When it
+answers ping again, the mains is back.
 
 **What the scripts guard against** (all seen on 2026-12-30/31, except the last two):
 - A power-off pod that never ran, and ran at the next start instead. The pod now checks the node's boot ID.
@@ -23,7 +29,8 @@ start by itself again.
 - Mains power back while shutting down: node1 stays on and restores.
 
 **Known gaps**
-- If the battery outlasts the shutdown, the BMC never loses power, so nothing starts node1. Reset slot 1 in the BMC web
+- Without the monitor, or after `low`: if the mains returns before the battery is empty, the BMC never loses power, so
+  nothing starts node1. Reset slot 1 in the BMC web
   page; the rest follows. The fix is a UPS that cuts its output after the shutdown (NUT `killpower`).
 - Nothing calls `power-event.sh` yet: the UPS has to report to the NAS first. The network gear needs to be on the UPS.
 - The NAS is not shut down by these scripts. It has to go after the cluster and come back before it.

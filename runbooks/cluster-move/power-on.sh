@@ -13,6 +13,7 @@ T=${T:-1}                                    # tests shorten the waits with T=0
 nap() { sleep $(( $1 * T )); }
 log "restoring from $STATE; settling 60 s in case the power goes again"; [ "${1:-}" = --now ] || nap 60
 
+sudo systemctl start --no-block k3s      # stopped if node1 was the monitor; it waits for node2, so do not wait for it
 log "1/4 BMC and NAS"
 for i in $(seq 60); do S=$(slot_is 1); [ -n "$S" ] && break; nap 10; done
 [ -n "$S" ] || { log "FAILED: no answer from the BMC in 10 min. Switch nodes 2, 3, 4 on in its web page, then run power-on.sh"; exit 1; }
@@ -57,6 +58,6 @@ fi
 log "4/4 slots back to normal (start by themselves when power returns)"
 for n in 1 2 3 4; do echo "    node$n: $(slot_is $n)"; done
 [ -z "$BAD" ] || { log "PARTLY DONE: still down:$BAD. Run power-on.sh again once fixed"; exit 1; }
-mv "$ARMED" "$STATE/armed.done"; rm -f "$ONLINE"; log "cluster is back"
+mv "$ARMED" "$STATE/armed.done"; rm -f "$ONLINE" "$LOW"; log "cluster is back"
 exit 0
 }

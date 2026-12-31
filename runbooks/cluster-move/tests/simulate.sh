@@ -22,7 +22,12 @@ cat > $W/bin/kubectl <<'F'
 case "$*" in *"get nodes"*) echo "x SchedulingDisabled";; *"get pod poweroff"*) exit 1;; *bootID*) echo b;;
 *"run poweroff-"*) a="$*"; n=${a#*poweroff-}; n=${n:0:1}; echo "os-off $n" >> $SIM/calls; [ -e $SIM/hangs$n ] && exit 0; rm -f $SIM/run$n; echo "reboot: Power down" > $SIM/con$n; [ -e $SIM/mains-returns ] && touch $CP/mains-back;; esac; exit 0
 F
-printf '#!/bin/bash\necho "node1 $*" >> $SIM/calls\n' > $W/bin/sudo; printf '#!/bin/bash\nexit 0\n' > $W/bin/systemctl; printf '#!/bin/bash\nexit 0\n' > $W/bin/sleep; chmod +x $W/bin/*
+cat > $W/bin/sudo <<'F'
+#!/bin/bash
+case "$*" in *"--no-block k3s") [ -e $SIM/k3s-off ] && echo "k3s start" >> $SIM/calls;; *"stop k3s") touch $SIM/k3s-off; echo "k3s stop" >> $SIM/calls; [ -e $SIM/then-online ] && touch $CP/mains-back; [ -e $SIM/then-low ] && touch $CP/battery-low;;
+*pkill*|*killall*) ;; *) echo "node1 $*" >> $SIM/calls;; esac; exit 0
+F
+printf '#!/bin/bash\nexit 0\n' > $W/bin/pgrep; printf '#!/bin/bash\nexit 0\n' > $W/bin/systemctl; printf '#!/bin/bash\nexit 0\n' > $W/bin/sleep; chmod +x $W/bin/*
 export PATH=$W/bin:$PATH T=0 NAS=127.0.0.1/1
 setup() { export SIM=$W/$1 CP=$W/$1/cp; mkdir -p $CP; : > $SIM/calls; for n in 1 2 3 4; do echo ${2:-On} > $SIM/slot$n; [ "${2:-On}" = On ] && touch $SIM/run$n; done; echo On > $SIM/slot1; touch $SIM/run1
   D=$SIM/s; mkdir $D; cp $SRC/power-*.sh $SRC/move-shutdown.sh $D/
@@ -36,7 +41,7 @@ DOWN4="os-off 4,os-off 3,off 4,off 3,os-off 2,off 2,"
 setup a;                      go $D/power-down.sh --yes;              is "planned shutdown, node1 last" "prep dumps=0,${DOWN4}node1 systemctl poweroff," 0 1
 [ "$(cat $SIM/slot[1234] | tr '\n' ' ')" = "On Off Off Off " ] && echo "ok   only slot 1 left on" || { echo "FAIL slots"; FAIL=$((FAIL+1)); }
 setup b; touch $SIM/prep-fails; go $D/power-down.sh --yes;            is "prep fails: nothing powered off" "prep dumps=0," 1 1
-setup c; touch $SIM/prep-fails; go $D/power-down.sh --yes --minutes 9; is "emergency goes on anyway, no dumps" "prep dumps=1,${DOWN4}node1 systemctl poweroff," 0 1
+setup c; touch $SIM/prep-fails; go $D/power-down.sh --yes --minutes 9 --no-hold; is "emergency goes on anyway, no dumps" "prep dumps=1,${DOWN4}node1 systemctl poweroff," 0 1
 setup d; touch $SIM/bmc-dead; go $D/power-down.sh --yes;              is "BMC dead: still shuts down" "prep dumps=0,os-off 4,os-off 3,os-off 2,node1 systemctl poweroff," 0 1
 setup e; touch $SIM/mains-returns; go $D/power-down.sh --yes;         is "mains back during shutdown: node1 stays, restores" "prep dumps=0,${DOWN4}on 2,on 3,on 4,restore need=4," 0 0
 setup f Off; armed;           go $D/power-on.sh;                      is "normal start" "on 2,on 3,on 4,restore need=4," 0 0
@@ -46,10 +51,12 @@ setup i Off; armed; echo 9 > $SIM/bad2; echo 9 > $SIM/bad3; go $D/power-on.sh; i
 setup j Off; armed; touch $SIM/bmc-dead; go $D/power-on.sh;           is "BMC dead at start: stops with a message" "" 1 1
 setup k;                      go $D/power-on.sh;                      is "no marker: does nothing" "" 0 0
 setup l; armed; sed -i "s/BOOT=.*/BOOT=$(cat /proc/sys/kernel/random/boot_id)/" $CP/armed; go $D/power-on.sh; is "same boot without --now: does nothing" "" 0 1
-setup m;                      go $D/power-event.sh battery 9;         is "UPS notice, 9 min" "prep dumps=1,${DOWN4}node1 systemctl poweroff," 0 1
-setup o; touch $SIM/hangs3;   go $D/power-down.sh --yes --minutes 20; is "node3 will not stop on battery: slot cut, rest goes on" "prep dumps=0,os-off 4,os-off 3,off 4,CUT-WHILE-RUNNING 3,off 3,os-off 2,off 2,node1 systemctl poweroff," 0 1
+setup m; touch $SIM/then-low; go $D/power-event.sh battery 9;         is "UPS notice, 9 min, then battery low" "prep dumps=1,${DOWN4}k3s stop,node1 systemctl poweroff," 0 1
+setup o; touch $SIM/hangs3;   go $D/power-down.sh --yes --minutes 20 --no-hold; is "node3 will not stop on battery: slot cut, rest goes on" "prep dumps=0,os-off 4,os-off 3,off 4,CUT-WHILE-RUNNING 3,off 3,os-off 2,off 2,node1 systemctl poweroff," 0 1
 setup p; touch $SIM/hangs3;   go $D/power-down.sh --yes;              is "node3 will not stop, planned: stops and says so" "prep dumps=0,os-off 4,os-off 3,off 4," 1 1
-setup n;                      go $D/power-event.sh battery 30;        is "UPS notice, 30 min" "prep dumps=0,${DOWN4}node1 systemctl poweroff," 0 1
+setup n; touch $SIM/then-online; go $D/power-event.sh battery 30;     is "UPS notice, 30 min, then mains back: node1 restores" "prep dumps=0,${DOWN4}k3s stop,k3s start,on 2,on 3,on 4,restore need=4," 0 0
+setup q;                      go $D/power-event.sh low;               is "battery low without a warning before" "prep dumps=1,${DOWN4}node1 systemctl poweroff," 0 1
+setup r; export MAINS_HOST=x1; go $D/power-down.sh --yes --hold;      is "a mains-only device answers: node1 restores" "prep dumps=0,${DOWN4}k3s stop,k3s start,on 2,on 3,on 4,restore need=4," 0 0; unset MAINS_HOST
 echo "$PASS passed, $FAIL failed"; [ $FAIL = 0 ]
 exit
 }
