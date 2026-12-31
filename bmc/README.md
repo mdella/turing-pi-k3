@@ -84,9 +84,9 @@ Port 9110 is plain HTTP without a login, and serves only metrics. Alerts go to D
 
 ## The BMC's address: keep it fixed for now
 
-The BMC has a **static** address, `192.168.1.223/24`, gateway and DNS `192.168.1.1`, since 2026-12-28. On
-firmware **older than 2.71.1**, don't put it on DHCP ([BMC-Firmware#312](https://github.com/excavador-turing/BMC-Firmware/issues/312));
-since then see "Back to DHCP" below. The bug, for the record:
+The BMC is on **DHCP** again since 2026-12-31; OPNsense reserves `192.168.1.223` for it. From 2026-12-28 until then it had
+the same address as a static one. On firmware **older than 2.71.1**, don't use DHCP
+([BMC-Firmware#312](https://github.com/excavador-turing/BMC-Firmware/issues/312)). The bug, for the record:
 
 - **Why:** on DHCP, `br0` asks for its address before the board's VLAN rules are set. For a few seconds both uplinks are
   in one flat bridge, so the DHCP server on VLAN 14 can answer first. The BMC then holds a `192.168.5.x` address on the
@@ -141,3 +141,11 @@ Run `bmc/use-dhcp.sh` on node1. It applies DHCP on trial, checks and confirms; `
 Plug it into the board's **USB-A port**: on v2.5 boards that port belongs to node1 only. Ubuntu on node1 has the USB HID driver
 and `nut-server`, so no BMC module is needed. The BMC itself has no HID driver, and its USB only reaches the nodes.
 Not tested yet. NUT on node1 would call `runbooks/cluster-move/power-event.sh`.
+
+Our UPS: GoldenMate 1000VA/800W (LiFePO4). There are two versions: the "Pro" one has a square USB-B port, the older one only a
+round service connector that is no use here. NUT knows the Pro one (`usbhid-ups`, USB ID `06da:ffff` or `075d:0300`,
+[NUT#3501](https://github.com/networkupstools/nut/issues/3501)). What to expect from Ubuntu's NUT 2.8.1:
+
+- Mains/battery status and charge in percent work. The load isn't reported.
+- **The remaining runtime is wrong** (599940 s in that report), and the "low battery" bit is only read correctly by a NUT
+  newer than 2.8.5. So take the decision from "on battery" plus the charge and how fast it falls, not from those two.
