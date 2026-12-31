@@ -84,8 +84,9 @@ Port 9110 is plain HTTP without a login, and serves only metrics. Alerts go to D
 
 ## The BMC's address: keep it fixed for now
 
-The BMC has a **static** address, `192.168.1.223/24`, gateway and DNS `192.168.1.1`, since 2026-12-28. Don't put it back
-on DHCP until [BMC-Firmware#312](https://github.com/excavador-turing/BMC-Firmware/issues/312) is fixed.
+The BMC has a **static** address, `192.168.1.223/24`, gateway and DNS `192.168.1.1`, since 2026-12-28. On
+firmware **older than 2.71.1**, don't put it on DHCP ([BMC-Firmware#312](https://github.com/excavador-turing/BMC-Firmware/issues/312));
+since then see "Back to DHCP" below. The bug, for the record:
 
 - **Why:** on DHCP, `br0` asks for its address before the board's VLAN rules are set. For a few seconds both uplinks are
   in one flat bridge, so the DHCP server on VLAN 14 can answer first. The BMC then holds a `192.168.5.x` address on the
