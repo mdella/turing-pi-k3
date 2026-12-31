@@ -1,0 +1,17 @@
+# /etc/systemd/system/cluster-power-on.service on k3-node1 only
+[Unit]
+Description=Bring the cluster back after power-down.sh
+Wants=network-online.target
+# Never add After=k3s.service: k3s on node1 stays "activating" until node2 or node3 is up, and this unit starts them.
+After=network-online.target
+ConditionPathExists=/home/ubuntu/cluster-move/armed
+
+[Service]
+Type=exec
+User=ubuntu
+Environment=HOME=/home/ubuntu KUBECONFIG=/home/ubuntu/.kube/config
+ExecStart=/home/ubuntu/turing-pi-k3/runbooks/cluster-move/power-on.sh
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

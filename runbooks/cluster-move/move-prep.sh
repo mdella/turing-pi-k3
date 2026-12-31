@@ -3,6 +3,7 @@
 # volume detaches cleanly, suspend CronJobs, cordon nodes. Safe to re-run. Undo = move-restore.sh.
 # Usage: move-prep.sh            (aborts if the Hermes delivery ledger has undelivered messages)
 #        FORCE=1 move-prep.sh    (skip that check)
+#        SKIP_DUMPS=1            (no database dumps; they are 1 min 43 s of the 2 min 38 s)
 set -euo pipefail
 STATE=${STATE:-$HOME/cluster-move/$(date +%Y%m%d)}
 mkdir -p "$STATE" && chmod 700 "$STATE"
@@ -34,6 +35,7 @@ sudo k3s etcd-snapshot save --name "$SNAP" 2>&1 | tail -1
 sudo sh -c "cp /var/lib/rancher/k3s/server/db/snapshots/$SNAP* '$STATE/' && chown $(id -u):$(id -g) '$STATE'/$SNAP*"
 ls -l "$STATE"/$SNAP* | awk '{print "   ",$5,$9}'
 
+if [ "${SKIP_DUMPS:-0}" = 1 ]; then log "4/8 database dumps skipped (SKIP_DUMPS=1)"; else
 log "4/8 database dumps (Galera, Ghost MariaDB) + nightly pg backup jobs now"
 if [ ! -s "$STATE/galera-all.sql.gz" ]; then
   kubectl -n mariadb exec mariadb-galera-0 -c mariadb -- sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --all-databases --single-transaction --routines --events --triggers' | gzip > "$STATE/galera-all.sql.gz"
@@ -47,6 +49,7 @@ for cj in honcho/honcho-db-backup zitadel/zitadel-db-backup ghost/ghost-db-backu
   kubectl -n $ns get job "$j" >/dev/null 2>&1 || kubectl -n $ns create job "$j" --from=cronjob/$n >/dev/null
   kubectl -n $ns wait --for=condition=complete job/$j --timeout=600s >/dev/null && echo "    $cj ok" || { echo "    $cj FAILED"; exit 1; }
 done
+fi
 
 log "5/8 suspend CronJobs"
 [ -s "$STATE/cronjobs.txt" ] || kubectl get cronjobs -A -o jsonpath='{range .items[?(@.spec.suspend!=true)]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}' > "$STATE/cronjobs.txt"

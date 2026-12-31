@@ -1,4 +1,47 @@
-# Clean full-cluster power-down / power-up
+# Cluster power-down / power-up
+
+For a power outage or any planned full stop. Run on **k3-node1**.
+
+| Command | Use |
+|---|---|
+| `power-down.sh` | Everything in one go: backups, services, nodes 4+3, node 2, node 1. Asks first (`--yes` skips). `--minutes N` = battery time left; under 12 it skips the database dumps and goes on after a failed check. |
+| `power-on.sh` | Runs by itself when node1 starts (`cluster-power-on.service`), and only if `power-down.sh` left `~/cluster-move/armed`. Starts node2, node3, node4 through the BMC, then `move-restore.sh`. `--now` undoes a power-down that stopped halfway. |
+| `power-event.sh battery N` / `online` | For a UPS notice. Waits 2 min for the mains to return (less if under 14 min are left), then runs `power-down.sh`. |
+| `tests/simulate.sh` | Tests all of the above against a fake BMC and cluster, in about 30 s. Run it after every change. |
+
+**How the slots behave.** The BMC has no power-on policy per node. It stores the last on/off command for each slot and
+restores that when mains power returns (`cold boot: restoring persisted power state` in its log). So the scripts switch
+slots 2-4 off once their OS has stopped, and always leave slot 1 on. `tpi power on` during the restore makes a slot
+start by itself again.
+
+**What the scripts guard against** (all seen on 2026-12-30/31, except the last two):
+- A power-off pod that never ran, and ran at the next start instead. The pod now checks the node's boot ID.
+- A kernel panic at cold start (`panic_on_set_domain set`, node2). Up to two resets; the console is kept in the state dir.
+- All slots stored as off, so nothing started when power returned. Slot 1 is checked before node1 stops.
+- Nodes listed as Ready from before the outage. The restore wants a heartbeat under 60 s old.
+- One node that stays down: services start on three nodes, and the marker stays for another run.
+- Mains power back while shutting down: node1 stays on and restores.
+
+**Known gaps**
+- If the battery outlasts the shutdown, the BMC never loses power, so nothing starts node1. Reset slot 1 in the BMC web
+  page; the rest follows. The fix is a UPS that cuts its output after the shutdown (NUT `killpower`).
+- Nothing calls `power-event.sh` yet: the UPS has to report to the NAS first. The network gear needs to be on the UPS.
+- The NAS is not shut down by these scripts. It has to go after the cluster and come back before it.
+- The whole chain has only run in the simulation. Do one planned run before trusting it.
+
+**Install** (node1 only):
+```bash
+sudo install -m 644 cluster-power-on.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable cluster-power-on
+```
+
+**Measured, 2026-12-30:** 8 min in all with the nodes one by one. Prep 2 min 38 s (dumps and backup jobs 1:43,
+Longhorn detach 0:42), then about 1 min 45 s per node. With node4 and node3 together: about 6-7 min; without dumps 4-5.
+Restore 2026-12-31: node2 answered 39 s after its reset, node3 35 s; all services were ready 8 min after node2 started.
+
+---
+
+# The single steps
 
 Written for the move to a new UPS (planned 2026-10-12, moved to the afternoon of 2026-10-13 PDT) and the Arista switch, which removes the wireless eero hop between the
 Turing Pi and OPNsense. Reusable for any planned full outage. Run everything on **k3-node1**.
@@ -6,8 +49,8 @@ Turing Pi and OPNsense. Reusable for any planned full outage. Run everything on 
 | Step | Script | Time | What it does |
 |---|---|---|---|
 | 1 | `move-prep.sh` | ~25–40 min | Checks: nodes Ready, Longhorn healthy, Galera size 3, Hermes delivery ledger has no undelivered messages (otherwise aborts; `FORCE=1` skips). Then the backups listed below, suspends all CronJobs, scales every non-operator Deployment/StatefulSet with a Longhorn PVC to 0 (20 workloads when checked on 2026-10-12), waits until **all Longhorn volumes are detached**, and cordons all nodes. |
-| 2 | `move-shutdown.sh` | ~10 min | Asks you to type `poweroff`, then powers off node4 → node3 → node2 (one-shot privileged pod per node), waiting for each to go silent. Powers off node1 last, which ends any Claude session running there. |
-| — | (physical) | | Turn the slots off in the BMC, unplug, move, plug into the Arista/UPS. **BMC firmware upgrade goes here**, see below. |
+| 2 | `move-shutdown.sh` | ~10 min | Asks you to type `poweroff`, then powers off node4 + node3 together, then node2 (one-shot privileged pod per node), waits for each to stop and switches its slot off. Powers off node1 last, which ends any Claude session running there. |
+| — | (physical) | | Unplug, move, plug into the Arista/UPS. **BMC firmware upgrade goes here**, see below. |
 | 3 | `move-restore.sh` | ~45–60 min | Waits for 4 Ready nodes; pings OPNsense and node2 (wired should be <1 ms, the wireless hop was 5–6 ms); uncordons; waits for longhorn-manager and the Galera operator's recovery; scales StatefulSets back up, then Deployments (GitLab gets 25 min); resumes the CronJobs; smoke checks. |
 
 State lives in `~/cluster-move/<date>/` on node1 (mode 700, **not in git**): `workloads.json`, `cronjobs.txt`, and
@@ -49,8 +92,7 @@ Steps:
 2. Upgrade from the BMC web UI (Upgrade Firmware → file → verify → reboot).
 3. Check that the BMC is back at `192.168.1.223` and the node **USB mode is not "Flash"**. Flash mode leaves a node
    stuck in maskrom; see the node2 rebuild notes.
-4. Power the four slots on from the BMC.
-5. Run `move-restore.sh` once node1 is reachable.
+4. Power on slot 1 from the BMC. `power-on.sh` starts the others and restores.
 
 If the upgrade fails, the v2 firmware falls back to the previous image, so the nodes can still be powered on.
 
@@ -66,4 +108,4 @@ What the smoke checks reported, and why:
 - `OAuth access token has been revoked` from Luna and Cheshire: real, unrelated to the move. Run
   `hermes/k8s/reauth-anthropic.sh` from an interactive SSH session on node1.
 
-`move-shutdown.sh` leaves its `poweroff-N` pods behind in `kube-system` as `Unknown`; delete them after the restore.
+`move-shutdown.sh` leaves its `poweroff-N` pods behind in `kube-system`; `move-restore.sh` deletes them.
