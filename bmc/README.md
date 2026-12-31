@@ -124,3 +124,19 @@ It took OpenClaw down for two days on 2026-11-19, and again on 2026-12-07.
 4. The new image runs on trial, and the BMC goes back to the old one by itself if its checks fail. Confirm the version
    with `tpi info`, then do the checklist's "after" steps and update the version table above. The checks and their results
    are in `/mnt/overlay/postupdate.log` on the BMC; a line with `FAILED` says why an image was refused.
+
+## Back to DHCP
+
+BMC-Firmware#312 is fixed since 2.71.1: the VLAN rules now run before the BMC asks for its address (`pre-up` instead of
+`post-up` in `/etc/network/interfaces`, seen on our board with 2.72.0). A trial on 2026-12-31 got the right address from
+DHCP within seconds. OPNsense reserves the BMC's address (Kea), so nothing else changes. If the router starts later than the BMC,
+the BMC keeps asking. A lease **at boot** is not tested on our board yet.
+
+Run `bmc/use-dhcp.sh` on node1. It applies DHCP on trial, checks and confirms; `tpi` asks for the BMC login. To go back:
+`tpi network address apply --static <address>/24 --gateway <gw> --dns <gw> --window 300`, then confirm.
+
+## A UPS on USB
+
+Plug it into the board's **USB-A port**: on v2.5 boards that port belongs to node1 only. Ubuntu on node1 has the USB HID driver
+and `nut-server`, so no BMC module is needed. The BMC itself has no HID driver, and its USB only reaches the nodes.
+Not tested yet. NUT on node1 would call `runbooks/cluster-move/power-event.sh`.

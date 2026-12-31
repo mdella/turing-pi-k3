@@ -911,6 +911,9 @@ Snapshot: `openclaw-data-pre-2026-12-22`.
   "Dreaming" job removed (retired in 2026.12.21).
 - New default: idle summaries of conversations above 150,000 tokens, which use the model in the background. To turn them
   off: `agents.defaults.compaction.idle: false`.
+- Cleaned up afterwards: the old #general session archived (`openclaw sessions archive <key>`), the learned skill
+  `web-research-fallback` archived (`openclaw gateway call skills.workshop.archive`), and the owner's Discord account set in
+  `commands.ownerAllowFrom` (`discord:user:<id>`; the owner gets full operator rights from chat).
 
 ### 12.3 Viewing Logs
 
