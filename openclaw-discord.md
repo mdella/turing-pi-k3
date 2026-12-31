@@ -299,7 +299,7 @@ spec:
       containers:
         - name: openclaw
           # pinned (tag + digest); bump deliberately and run `openclaw doctor --fix` after each jump
-          image: ghcr.io/openclaw/openclaw:2026.11.35@sha256:99129decfcf140ddd6436473cf4900e741be8abde81417b5cdef07b183483352
+          image: ghcr.io/openclaw/openclaw:2026.12.22@sha256:dd00c94d73eb53d490a149841f0f4dd09781b3cc0f2ce282f9a89f404b75ce20
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -617,7 +617,7 @@ This creates daily snapshots at 2:00 AM and retains the last 7 days. For offsite
 
 ### 9.5 Update Policy
 
-**Pinned since 2026-11-21**, to `2026.11.35` since 2026-12-28 and `2026.11.6` before that (tag + digest, `imagePullPolicy: IfNotPresent`) after `:latest` broke it a second time (Section 9.6). Before that the deployment used `:latest` with `Always`, so any rollout restart or pod reschedule pulled the newest version. On this cluster, `:latest` silently jumped from 2026.2.25 to 2026.9.x on a reschedule and broke the stored config (see Section 8.3). For a more controlled update policy, consider:
+**Pinned since 2026-11-21**, to `2026.12.22` since 2026-12-31 (before that `2026.11.35` and `2026.11.6`) (tag + digest, `imagePullPolicy: IfNotPresent`) after `:latest` broke it a second time (Section 9.6). Before that the deployment used `:latest` with `Always`, so any rollout restart or pod reschedule pulled the newest version. On this cluster, `:latest` silently jumped from 2026.2.25 to 2026.9.x on a reschedule and broke the stored config (see Section 8.3). For a more controlled update policy, consider:
 
 - **Pin to a specific version tag** (done) and update deliberately: bump the core image **and** the npm-installed Discord plugin (`openclaw plugins update discord`) to the same version, then run `openclaw doctor --fix`
 
@@ -876,17 +876,23 @@ All OpenClaw configuration, conversation history, and installed skills are store
 
 ### 12.2 Updating OpenClaw
 
-The image is pinned (tag + digest), so a restart does **not** update it. We follow **`extended-stable`**: a release line from
-an earlier month that still gets security and reliability fixes, instead of the near-daily `latest`. The current version
-is in `npm view openclaw dist-tags`; the `extended-stable` image tag can lag behind it, so use the numbered tag.
+The image is pinned (tag + digest), so a restart does **not** update it. Normally we follow **`extended-stable`**: a release
+line from an earlier month that still gets security and reliability fixes, instead of the near-daily `latest`. The current
+version is in `npm view openclaw dist-tags`; the `extended-stable` image tag can lag behind it, so use the numbered tag.
+Since 2026-12-31 we are ahead of it on `2026.12.22`, because the fix for hidden follow-up turns that replaced final answers
+(openclaw PR 209137, in 2026.12.6) is not in 2026.11.35. Go back to `extended-stable` once that line has moved past it.
 
 1. Test the new image in a throwaway pod **without** the PVC or `openclaw-secrets`: entrypoint, and that
-   `lock-recover.mjs` still understands `recover-lock --json` (9.8). Delete the pod.
+   `lock-recover.mjs` still understands `recover-lock --json` (9.8). Also start the gateway there once on a copy of
+   `openclaw.json` with dummy secrets and Discord off: it shows retired settings. Delete the pod.
 2. Copy `openclaw.json` to node1 (`~/openclaw-backups/`, 0600, contains secrets, never in this repo).
 3. Scale to 0, wait for the pod to go, then take a Longhorn snapshot of `openclaw-data`.
 4. Change tag and digest **in both containers** of `openclaw/deployment.yaml` and apply it.
 5. Wait for `[discord] ... bot check resolved` in the log, then run `openclaw channels status`. Compare `openclaw.json`
    with the copy.
+6. The plugins update and reload themselves a few minutes **after** the first start. When `openclaw plugins list` shows the
+   new version, run `kubectl -n openclaw rollout restart deploy/openclaw` once (about 2 min offline): it frees the memory
+   the upgrade used and proves that a normal restart works.
 
 **To go back**, restore the snapshot together with the old image. The old image alone may refuse data that the new version
 has migrated.
@@ -894,6 +900,17 @@ has migrated.
 **2026-12-28, 2026.11.6 → 2026.11.35:** offline about 11 min (18:43 to 18:54 UTC), of which about 2 min was the image
 download on a node that didn't have it. The Discord and Brave plugins updated themselves to 2026.11.35 at first start, and
 `openclaw.json` was unchanged. Snapshot: `openclaw-data-pre-2026-11-35`.
+
+**2026-12-31, 2026.11.35 → 2026.12.22:** offline about 6 min (06:07 to 06:13 UTC), plus a short restart for the plugins.
+Snapshot: `openclaw-data-pre-2026-12-22`.
+
+- The first start failed with `Client credential directory is unsafe` (exit 78, restart loop, no data changed). 2026.12
+  refuses state that the group can write to, and `fsGroup` makes the volume group-writable on every mount. The
+  `fix-permissions` init container now also runs `chmod -R go-rwx /data`. A test pod without the volume does not show this.
+- Migrated by itself at start: `agents.defaults.compaction.mode` removed (retired), databases upgraded, the built-in
+  "Dreaming" job removed (retired in 2026.12.21).
+- New default: idle summaries of conversations above 150,000 tokens, which use the model in the background. To turn them
+  off: `agents.defaults.compaction.idle: false`.
 
 ### 12.3 Viewing Logs
 
