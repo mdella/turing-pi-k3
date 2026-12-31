@@ -21,12 +21,12 @@ checked checksums and package contents, not reviewed the source.
 
 | What | Version | Notes |
 |---|---|---|
-| BMC firmware | **2.69.0** since 2026-12-28 | was 2.59.0, kept on the board as the rollback version |
+| BMC firmware | **2.72.0** since 2026-12-31 | was 2.69.0, kept on the board as the rollback version. One network cut of 18 s; the nodes kept running |
 | `tpi` | **3.4.0** on all four nodes | from the fork; replaces 1.0.7 on node1 |
 
 - By the fork's README, upstream `tpi` 1.0.7 **can't change anything** on this firmware (bmcd 2.49.0 and later refuse
   it). It can still read, for example `tpi info`.
-- `tpi ssh-key` needs bmcd 2.56.0 and `tpi tls acme` needs 2.57.0. Firmware 2.69.0 has bmcd 2.57.0, so both should work
+- `tpi ssh-key` needs bmcd 2.56.0 and `tpi tls acme` needs 2.57.0. Firmware 2.72.0 has bmcd 2.61.0, so both should work
   (not tried yet).
 - Firmware 2.59.0 and later accept TLS 1.3 only.
 
