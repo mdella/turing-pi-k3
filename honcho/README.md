@@ -181,3 +181,24 @@ Multi-tenancy (`MULTI_TENANT`) and ingest/auto workspaces stay off.
    200 and no fallback; deriver started clean with an empty queue and no errored items.
    Rollback: 3.2.2+ images run against the new schema; otherwise restore the dump or the snapshot and the 3.4.1 image +
    patch from git.
+
+
+## Upgrade 3.7.0 → 3.9.0 (2027-01-01)
+
+Why: keeping up (3.8.0 and 3.9.0). No security advisory is published for the project and the release notes name no
+security fix; the fixes that matter here: chat is told today's date, queue status no longer counts failed work as
+completed, a cleared peer card is rebuilt by dreams, large-session message pages are faster. New and unused here: write
+receipts, the conclusion graph and the ingest connectors (experimental, off). 3.9.0 removes the switches
+`DREAM_BRIEF_ENABLED`, `DREAM_BUDGET_ENABLED`, `DREAM_NOTES_MODE`, `DIALECTIC_BUDGET_ENABLED` and
+`DIALECTIC_BRIEF_ENABLED` (none was set here): dreamer working memory and the dialectic's budget line and memory brief
+are now always on, so dialectic answers may cost slightly more tokens.
+1. Hermes and OpenClaw were already stopped (BMC firmware window). API and deriver scaled to 0, then dump
+   `honcho-2027-01-01T200541Z.dump` (Job `honcho-pre-3-9-0`; 77M, 21 tables) and Longhorn snapshot
+   `honcho-db-pre-3-9-0` of `data-honcho-db-0`.
+2. Image `v3.9.0@sha256:9a2720cb…` (arm64 in the index) in init, api and deriver.
+3. The init container ran the 3.8 and 3.9 migrations (write receipts, `tenants.tier` dropped, ingest columns and two
+   concurrent index builds) in under a minute. The DB pod didn't restart.
+4. Checks: `/openapi.json` reports 3.9.0; an admin token minted in the pod lists 6 workspaces and a request without a
+   token gets 401; the deriver started clean. Not done: a dialectic test question, and the check from the Hermes gateway
+   pod (it was stopped).
+   Rollback: the release notes say 3.7.0 runs against the new schema; otherwise restore the dump or the snapshot.

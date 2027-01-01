@@ -147,7 +147,7 @@ spec:
         # Honcho bootstrap: migrations create vector(1536); resize to EMBEDDING_VECTOR_DIMENSIONS (768)
         # before the API/deriver start (their validators refuse a mismatch). Idempotent.
         - name: db-bootstrap
-          image: ghcr.io/plastic-labs/honcho:v3.7.0@sha256:c504f51e124ee225634251b3c99cdb324667d0e7355982dad0cc7a9fb75d8b81
+          image: ghcr.io/plastic-labs/honcho:v3.9.0@sha256:9a2720cb9d9ff5c9eea101d1ba7a6176bb249bd23c05d433b6decec185b1e9d1
           command:
             - sh
             - -c
@@ -157,7 +157,7 @@ spec:
             - secretRef: { name: honcho-secrets }
       containers:
         - name: api
-          image: ghcr.io/plastic-labs/honcho:v3.7.0@sha256:c504f51e124ee225634251b3c99cdb324667d0e7355982dad0cc7a9fb75d8b81
+          image: ghcr.io/plastic-labs/honcho:v3.9.0@sha256:9a2720cb9d9ff5c9eea101d1ba7a6176bb249bd23c05d433b6decec185b1e9d1
           command: ["sh", "docker/entrypoint.sh"]
           envFrom:
             - configMapRef: { name: honcho-env }
@@ -198,7 +198,7 @@ spec:
                   - { key: kubernetes.io/hostname, operator: NotIn, values: [k3-node1] }
       containers:
         - name: deriver
-          image: ghcr.io/plastic-labs/honcho:v3.7.0@sha256:c504f51e124ee225634251b3c99cdb324667d0e7355982dad0cc7a9fb75d8b81
+          image: ghcr.io/plastic-labs/honcho:v3.9.0@sha256:9a2720cb9d9ff5c9eea101d1ba7a6176bb249bd23c05d433b6decec185b1e9d1
           command: ["/app/.venv/bin/python", "-m", "src.deriver"]
           envFrom:
             - configMapRef: { name: honcho-env }
