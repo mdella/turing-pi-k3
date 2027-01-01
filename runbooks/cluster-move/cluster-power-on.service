@@ -1,10 +1,10 @@
 # /etc/systemd/system/cluster-power-on.service on k3-node1 only
 [Unit]
-Description=Bring the cluster back after power-down.sh
+Description=Bring the cluster back after power-down.sh or a power cut
 Wants=network-online.target
 # Never add After=k3s.service: k3s on node1 stays "activating" until node2 or node3 is up, and this unit starts them.
 After=network-online.target
-ConditionPathExists=/home/ubuntu/cluster-move/armed
+# No ConditionPathExists on the marker: without it the script asks the BMC whether the board came back from a power cut.
 
 [Service]
 Type=exec

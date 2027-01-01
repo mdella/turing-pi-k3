@@ -11,6 +11,8 @@ case "$2 $3" in
   echo "$3 $n" >> $SIM/calls; [ $3 = off ] && { echo Off > $SIM/slot$n; rm -f $SIM/run$n; exit; }
   echo On > $SIM/slot$n; k=$(cat $SIM/bad$n 2>/dev/null || echo 0)
   if [ $k -gt 0 ]; then echo $((k-1)) > $SIM/bad$n; echo "end Kernel panic - not syncing" > $SIM/con$n; else touch $SIM/run$n; fi;;
+"power event") [ -e $SIM/event.json ] || exit 1; cat $SIM/event.json;;
+"true ") ;;
 "uart -n") cat $SIM/con$4 2>/dev/null; rm -f $SIM/con$4;; esac
 F
 cat > $W/bin/ping <<'F'
@@ -50,6 +52,14 @@ setup h Off; armed; echo 9 > $SIM/bad3; go $D/power-on.sh;            is "node3 
 setup i Off; armed; echo 9 > $SIM/bad2; echo 9 > $SIM/bad3; go $D/power-on.sh; is "node2 and node3 dead: no restore" "on 2,reset 2,reset 2,on 3,reset 3,reset 3,on 4," 1 1
 setup j Off; armed; touch $SIM/bmc-dead; go $D/power-on.sh;           is "BMC dead at start: stops with a message" "" 1 1
 setup k;                      go $D/power-on.sh;                      is "no marker: does nothing" "" 0 0
+ev() { printf '{"last_power_event":{"event":"ac_failed","seconds_since_power_returned":%s,"nodes_on_before":%s,"nodes_restored":[1],"nodes_waiting":[]}}' "$1" "$2" > $SIM/event.json; }
+setup s Off; echo On > $SIM/slot1; touch $SIM/run1; ev 50 "[1,2,3,4]"; UPTIME=40 go $D/power-on.sh; is "power cut, no marker: nodes that were on come back, services untouched" "on 2,on 3,on 4," 0 0
+setup t Off; echo On > $SIM/slot1; touch $SIM/run1; ev 50 "[1,2,4]";   UPTIME=40 go $D/power-on.sh; is "power cut: a node that was off before stays off" "on 2,on 4," 0 0
+setup u Off; echo On > $SIM/slot1; touch $SIM/run1; ev 90000 "[1,2,3,4]"; UPTIME=40 go $D/power-on.sh; is "node1 alone restarted a day after a power cut: nothing" "" 0 0
+setup v Off; echo On > $SIM/slot1; touch $SIM/run1; ev null "[1,2,3,4]"; UPTIME=40 go $D/power-on.sh; is "the board cannot tell how long ago (v2.4): nothing" "" 0 0
+setup w Off; echo On > $SIM/slot1; touch $SIM/run1; echo '{"last_power_event":null}' > $SIM/event.json; UPTIME=40 go $D/power-on.sh; is "no power cut recorded: nothing" "" 0 0
+setup x Off; echo On > $SIM/slot1; touch $SIM/run1; ev 50 "[1,2,3,4]"; UPTIME=40 go $D/power-on.sh; : > $SIM/calls; UPTIME=4000 go $D/power-on.sh; is "second run in the same boot: nothing" "" 0 0
+setup y Off; echo On > $SIM/slot1; touch $SIM/run1; ev 50 "[1,2,3,4]"; echo 9 > $SIM/bad3; UPTIME=40 go $D/power-on.sh; is "power cut, node3 dead: says so, others are up" "on 2,on 3,reset 3,reset 3,on 4," 1 0
 setup l; armed; sed -i "s/BOOT=.*/BOOT=$(cat /proc/sys/kernel/random/boot_id)/" $CP/armed; go $D/power-on.sh; is "same boot without --now: does nothing" "" 0 1
 setup m; touch $SIM/then-low; go $D/power-event.sh battery 9;         is "UPS notice, 9 min, then battery low" "prep dumps=1,${DOWN4}k3s stop,node1 systemctl poweroff," 0 1
 setup o; touch $SIM/hangs3;   go $D/power-down.sh --yes --minutes 20 --no-hold; is "node3 will not stop on battery: slot cut, rest goes on" "prep dumps=0,os-off 4,os-off 3,off 4,CUT-WHILE-RUNNING 3,off 3,os-off 2,off 2,node1 systemctl poweroff," 0 1

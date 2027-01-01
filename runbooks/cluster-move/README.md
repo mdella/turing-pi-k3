@@ -5,7 +5,7 @@ For a power outage or any planned full stop. Run on **k3-node1**.
 | Command | Use |
 |---|---|
 | `power-down.sh` | Everything in one go: backups, services, nodes 4+3, node 2, node 1. Asks first (`--yes` skips). `--minutes N` = battery time left; under 12 it skips the database dumps and goes on after a failed check. |
-| `power-on.sh` | Runs by itself when node1 starts (`cluster-power-on.service`), and only if `power-down.sh` left `~/cluster-move/armed`. Starts node2, node3, node4 through the BMC, then `move-restore.sh`. `--now` undoes a power-down that stopped halfway. |
+| `power-on.sh` | Runs by itself when node1 starts (`cluster-power-on.service`). If `power-down.sh` left `~/cluster-move/armed`: starts node2, node3, node4 through the BMC, then `move-restore.sh`. Without the marker: see "A power cut nobody announced". `--now` undoes a power-down that stopped halfway. |
 | `power-event.sh battery N` / `online` / `low` | For a UPS notice. `battery` waits 2 min for the mains to return (less if under 14 min are left), then runs `power-down.sh`. `low` switches node1 off too. |
 | `tests/simulate.sh` | Tests all of the above against a fake BMC and cluster, in about 30 s. Run it after every change. |
 
@@ -13,6 +13,15 @@ For a power outage or any planned full stop. Run on **k3-node1**.
 restores that when mains power returns (`cold boot: restoring persisted power state` in its log). So the scripts switch
 slots 2-4 off once their OS has stopped, and always leave slot 1 on. `tpi power on` during the restore makes a slot
 start by itself again.
+
+**A power cut nobody announced** (since 2027-01-01). Without a UPS notice nothing runs `power-down.sh`, so there is no
+marker. `power-on.sh` then asks the BMC (`tpi power event --json`, needs the BMC firmware with the power-restore work):
+did the whole board get its power back shortly before node1 started (at most 10 minutes, `CUT_WINDOW`)? If yes, it
+switches on the nodes that were on before the cut, node2 first, and leaves the services to Kubernetes, because nothing
+stopped them. A node that was switched off on purpose stays off. If node1 alone restarted, or the BMC is older, or the
+board can't tell how long it has had power (v2.4), it does nothing. This is what lets the BMC keep nodes 2-4 off after
+a power cut (policy `always-off`) with node1 `always-on`: node1 decides. The catch: if node1 doesn't start, or can't
+reach the BMC within two minutes, nodes 2-4 stay off until someone switches them on.
 
 **node1 as the monitor.** With `--minutes` (so after a UPS notice) or `--hold`, node1 stays on after nodes 2-4 are off,
 with Kubernetes stopped and its disks quiet. When the mains has been back for a minute it restores the cluster. On

@@ -1,17 +1,32 @@
 #!/bin/bash
-# Bring the cluster back after power-down.sh. Started at boot on k3-node1 by cluster-power-on.service; does nothing
-# unless power-down.sh left its marker. Safe to re-run.   power-on.sh --now = also in the same boot (undo).
+# Bring the cluster back after power-down.sh. Started at boot on k3-node1 by cluster-power-on.service. Safe to re-run.
+#   power-on.sh --now = also in the same boot (undo).
+# Without a marker from power-down.sh it asks the BMC whether the whole board just came back from a power cut. If so it
+# switches on the nodes that were on before the cut (the BMC may keep nodes 2-4 off: policy always-off) and leaves the
+# services alone, because nothing stopped them. A restart of node1 alone does nothing.
 {
 set -uo pipefail
 D=$(cd "$(dirname "$0")" && pwd); . "$D/power-lib.sh"
-[ -s "$ARMED" ] || { echo "no power-down recorded, nothing to do"; exit 0; }
-exec 9>"$CP/.lock"; flock -n 9 || { echo "another power-down or power-on is running"; exit 1; }
-. "$ARMED"
-[ "$BOOT" = "$(cat /proc/sys/kernel/random/boot_id)" ] && [ "${1:-}" != --now ] && { echo "node1 has not restarted since the power-down; use --now to undo"; exit 0; }
-exec > >(tee -a "$STATE/power-on.log") 2>&1
 T=${T:-1}                                    # tests shorten the waits with T=0
 nap() { sleep $(( $1 * T )); }
-log "restoring from $STATE; settling 60 s in case the power goes again"; [ "${1:-}" = --now ] || nap 60
+BOOT_NOW=$(cat /proc/sys/kernel/random/boot_id); HANDLED=$CP/power-cut-handled; PLANNED=1; WANT="2 3 4"
+if [ ! -s "$ARMED" ]; then
+  PLANNED=0
+  [ "$(cat "$HANDLED" 2>/dev/null)" = "$BOOT_NOW" ] && { echo "no power-down recorded, and this start was already looked at"; exit 0; }
+  for i in $(seq 12); do bmc true 2>/dev/null && break; nap 10; done      # the BMC starts together with node1
+  WANT=$(power_cut_nodes) || { mkdir -p "$CP"; echo "$BOOT_NOW" > "$HANDLED"; echo "no power-down recorded and no power cut before this start, nothing to do"; exit 0; }
+fi
+mkdir -p "$CP"; exec 9>"$CP/.lock"; flock -n 9 || { echo "another power-down or power-on is running"; exit 1; }
+if [ $PLANNED = 1 ]; then
+  . "$ARMED"
+  [ "$BOOT" = "$BOOT_NOW" ] && [ "${1:-}" != --now ] && { echo "node1 has not restarted since the power-down; use --now to undo"; exit 0; }
+else
+  STATE=$CP/$(date -u +%Y%m%d-%H%M)-power-cut; mkdir -p "$STATE"; chmod 700 "$STATE"; echo "$BOOT_NOW" > "$HANDLED"
+fi
+exec > >(tee -a "$STATE/power-on.log") 2>&1
+if [ $PLANNED = 1 ]; then log "restoring from $STATE; settling 60 s in case the power goes again"
+else log "the BMC reports a power cut nobody announced; nodes on before it:${WANT:+ $WANT}${WANT:- none but node1}; settling 60 s"; fi
+[ "${1:-}" = --now ] || nap 60
 
 sudo systemctl start --no-block k3s      # stopped if node1 was the monitor; it waits for node2, so do not wait for it
 log "1/4 BMC and NAS"
@@ -42,9 +57,15 @@ bring_up() {
 }
 OK=1; BAD=
 log "2/4 node2, then node3 (two of nodes 1-3 are needed for the Kubernetes API), then node4"
-for n in 2 3 4; do
+for n in $WANT; do
   if bring_up $n; then OK=$((OK+1)); else BAD+=" k3-node$n"; fi
 done
+if [ $PLANNED = 0 ]; then
+  log "3/4 services were never stopped: Kubernetes brings them back by itself"
+  log "4/4 slots"; for n in 1 2 3 4; do echo "    node$n: $(slot_is $n)"; done
+  [ -z "$BAD" ] || { log "PARTLY DONE: did not start:$BAD. Look at its console file in $STATE, then switch it on in the BMC"; exit 1; }
+  log "nodes are back after the power cut"; exit 0
+fi
 [ "$OK" -ge 3 ] || { log "FAILED: only $OK nodes up, not starting services. Down:$BAD. Fix, then run power-on.sh again"; exit 1; }
 [ -z "$BAD" ] || log "WARNING: going on without$BAD"
 
