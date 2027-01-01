@@ -9,7 +9,7 @@ bmc() { timeout 25 ssh -i "$HOME/.ssh/bmc_ed25519" -o IdentitiesOnly=yes -o Batc
 # The BMC stores the last on/off command per slot and restores it when mains power returns (bmcd "restoring persisted
 # power state"). So "off" also means "stay off after the outage", and "on" means "start by itself again".
 slot() { bmc "tpi power $2 -n $1 </dev/null" >/dev/null 2>&1; }
-slot_is() { bmc "tpi power status </dev/null" 2>/dev/null | awk -v n="node$1:" '$1==n{print $2}'; }
+slot_is() { bmc "tpi power status </dev/null" 2>/dev/null | awk -v n="node$1:" '$1==n{print toupper(substr($2,1,1)) tolower(substr($2,2))}'; }   # tpi 3.7 prints "On" but "off"
 console() { bmc "tpi uart -n $1 get </dev/null" 2>/dev/null; }   # returns AND empties the buffer
 up() { ping -c1 -W1 "${IP[$1]}" >/dev/null 2>&1; }
 # node1 stays on as the monitor: Kubernetes stopped and disks quiet, so that even a sudden end of the battery is harmless.
