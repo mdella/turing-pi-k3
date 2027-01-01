@@ -1,0 +1,29 @@
+# Let's Encrypt certificate for the Turing Pi BMC (DNS check through Cloudflare).
+# The board cannot fetch it itself: it is copied to the board and installed
+# there with `tpi tls install`. See bmc/README.md.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bmc-cert
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: bmc-geekstyle-net-tls
+  namespace: bmc-cert
+spec:
+  secretName: bmc-geekstyle-net-tls
+  dnsNames:
+    - bmc.geekstyle.net
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-dns01
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    # The key stays the same across renewals, so a pinned key keeps working.
+    rotationPolicy: Never
+  usages:
+    - digital signature
+    - key encipherment

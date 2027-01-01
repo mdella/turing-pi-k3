@@ -358,6 +358,19 @@ All registered with Let's Encrypt:
 
 ---
 
+## Nodes resolve through OPNsense (2027-01-01)
+
+All four nodes use the firewall's resolver (`192.168.4.1`, Unbound) instead of `1.1.1.1`, so they see its host overrides
+(e.g. `bmc.geekstyle.net`). Set in the Ansible baseline (`netplan_dns`); CoreDNS forwards to the node's resolver, so pods
+follow.
+
+- The netplan file only takes effect at boot (the baseline never reloads networking: that can drop the kube-vip VIP). The
+  running nodes were switched with `resolvectl dns eth0 192.168.4.1`, and CoreDNS was restarted.
+- **The whole cluster now depends on Unbound.** If outside names fail everywhere, look there first. Way back on a node:
+  `sudo resolvectl dns eth0 1.1.1.1`.
+- Unbound drops private addresses in public records unless the domain is listed as a private domain. `geekstyle.net` and
+  the second domain used for the Ziti router names are listed; any new one needs the same.
+
 ## Open Issues / TODO
 
 - **2026-10-11 k3-node3 (and node4) do not enforce NetworkPolicies — root cause found 2026-10-12**: NetBird routing peers (node3, node4; masquerade on) mark new packets from 192.168.4.0/22 with fwmark 0x1bd22. Flannel VXLAN outer packets (node→node udp/8472) match, the mark survives decapsulation onto the inner pod packet, and its 0x10000 bit is kube-router's "allowed by policy" bit → the per-pod REJECT is skipped (proven with `nft monitor trace`). Fix planned: move NetBird routing to OPNsense (`turing-pi-k3/netbird/PLAN-opnsense-router.md`). Hermes signal-cli kept off node3 meanwhile.

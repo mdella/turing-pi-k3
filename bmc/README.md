@@ -64,6 +64,42 @@ answers.
 `tpi` asks for the login. Scripts should use `--password-file` (mode 600) or `--password-stdin`, never `--password` or
 `TPI_PASSWORD=…` on the command line. If the BMC still has the factory login, change it.
 
+## A trusted certificate (since 2027-01-01)
+
+The board now serves a Let's Encrypt certificate for `bmc.geekstyle.net`, so browsers and `tpi` accept
+`https://bmc.geekstyle.net` without a pin. The steps above are only needed again after `tpi tls reset`.
+
+How it fits together:
+
+- **The name** is an OPNsense Unbound host override to the BMC's address. It doesn't exist in public DNS.
+- **The certificate** is issued in the cluster, not by the board: `bmc-cert.yaml` (namespace `bmc-cert`, ClusterIssuer
+  `letsencrypt-dns01`, DNS check through Cloudflare). The board can't do that check itself: its own `tpi tls acme` only
+  speaks HTTP-01, which Let's Encrypt can't reach here.
+- **Installing** means copying certificate and key to the board and running `tpi tls install` there. On the board `tpi`
+  needs no password. It takes effect on the next connection, with no restart.
+
+```bash
+B="ssh root@bmc.geekstyle.net"
+g(){ kubectl -n bmc-cert get secret bmc-geekstyle-net-tls \
+  -o jsonpath="{.data.$1}" | base64 -d; }
+$B 'umask 077; mkdir -p /tmp/le; cat > /tmp/le/cert.pem' < <(g 'tls\.crt')
+$B 'umask 077; cat > /tmp/le/key.pem' < <(g 'tls\.key')
+$B 'cd /tmp/le && tpi tls install --cert cert.pem --key key.pem;
+    rm -rf /tmp/le; tpi tls show'
+```
+
+Things to know:
+
+- **The board does not renew it.** cert-manager renews the secret about 30 days before the end (first time around
+  2027-03-01; the certificate ends 2027-03-31). The install above then has to be repeated. Not automated yet.
+- `tpi tls install` refuses a certificate when none of its names resolves to one of the board's addresses, as seen from the
+  board. So the DNS override has to exist first.
+- The certificate only names `bmc.geekstyle.net`. By address or as `turingpi.local` the board still gives a warning, and
+  pins stored for the old self-signed certificate no longer match.
+- The key stays the same across renewals (`rotationPolicy: Never`).
+- `tpi tls reset` goes back to a self-signed certificate.
+- On the nodes: `export TPI_HOSTNAME=bmc.geekstyle.net` (node1 has it in `~/.bashrc`).
+
 ## Monitoring (since 2026-12-28)
 
 | File | What |
